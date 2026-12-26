@@ -17,7 +17,9 @@
     "reindex": "node scripts/reindex-search.js",
     "test": "node --test \"test/**/*.test.js\"",
     "test:watch": "node --test --watch \"test/**/*.test.js\"",
-    "deploy:config": "node scripts/render-deploy.js"
+    "deploy:config": "node scripts/render-deploy.js",
+    "review": "node scripts/review-server.js",
+    "test:browser": "node --test --test-concurrency=1 \"test/browser/*.spec.js\""
   },
   "dependencies": {
     "@fastify/compress": "^9.4.3",
@@ -42,6 +44,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "jimp": "^1.7.0"
+    "axe-core": "^4.14.1",
+    "jimp": "^1.7.0",
+    "playwright": "1.63.0"
   }
 }

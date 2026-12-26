@@ -61,6 +61,8 @@ const LIST_COLUMNS = `
  * under SQLite's default BINARY collation (see the migration comment).
  */
 export const SORT_OPTIONS = {
+  // Only means something beside a search; see orderFor().
+  relevance: null,
   title: 'b.title_norm ASC, b.id ASC',
   title_desc: 'b.title_norm DESC, b.id DESC',
   author:
@@ -74,6 +76,43 @@ export const SORT_OPTIONS = {
 };
 
 export const DEFAULT_SORT = 'title';
+
+/**
+ * The ORDER BY for a set of filters.
+ *
+ * A search is answered best match first unless another order was asked for.
+ * Matching is by any part of a word — which is what lets half a remembered
+ * title find a book — so searching for "ιλιαδ" also finds "Χιλιάδες", and in
+ * alphabetical order that came above the Ιλιάδα.
+ *
+ * Best match, in order: the title exactly; a title that begins that way; every
+ * word typed beginning a word of the title; every word beginning a word
+ * anywhere in the record, such as the author; and then the rest.
+ *
+ * @returns {{ sql: string, params: string[] }}
+ */
+function orderFor({ q, sort }) {
+  const tokens = queryTokens(q);
+  if (tokens.length === 0 || (sort && sort !== 'relevance')) {
+    return { sql: SORT_OPTIONS[sort] ?? SORT_OPTIONS[DEFAULT_SORT], params: [] };
+  }
+
+  // Tokens hold only letters and digits, so none can carry a LIKE wildcard.
+  const phrase = normalize(q);
+  const wordStarts = tokens.map((token) => `% ${token}%`);
+  const everyTokenBegins = (column) => tokens.map(() => `(' ' || ${column}) LIKE ?`).join(' AND ');
+
+  return {
+    sql: `CASE
+        WHEN b.title_norm = ? THEN 0
+        WHEN b.title_norm LIKE ? THEN 1
+        WHEN ${everyTokenBegins('b.title_norm')} THEN 2
+        WHEN ${everyTokenBegins('b.search_text')} THEN 3
+        ELSE 4
+      END, b.title_norm ASC, b.id ASC`,
+    params: [phrase, `${phrase}%`, ...wordStarts, ...wordStarts],
+  };
+}
 
 /**
  * Build the WHERE clause and parameters for a set of filters.
@@ -160,7 +199,7 @@ function buildWhere(filters = {}) {
  */
 export function listBooks(db, filters = {}) {
   const where = buildWhere(filters);
-  const orderBy = SORT_OPTIONS[filters.sort] ?? SORT_OPTIONS[DEFAULT_SORT];
+  const order = orderFor(filters);
 
   const perPage = clamp(filters.perPage ?? 24, 1, 100);
   const total = db.value(`SELECT COUNT(*) FROM book b ${where.sql}`, ...where.params) ?? 0;
@@ -174,11 +213,13 @@ export function listBooks(db, filters = {}) {
   const rows = db.all(
     `SELECT ${LIST_COLUMNS}
        FROM book b
-      WHERE b.id IN (SELECT b.id FROM book b ${where.sql} ORDER BY ${orderBy} LIMIT ? OFFSET ?)
-      ORDER BY ${orderBy}`,
+      WHERE b.id IN (SELECT b.id FROM book b ${where.sql} ORDER BY ${order.sql} LIMIT ? OFFSET ?)
+      ORDER BY ${order.sql}`,
     ...where.params,
+    ...order.params,
     perPage,
     (page - 1) * perPage,
+    ...order.params,
   );
 
   return { rows, total, page, perPage, totalPages };

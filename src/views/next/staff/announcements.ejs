@@ -18,9 +18,9 @@
       <p><%= t('staff.announcements.emptyHint') %></p>
     </div>
   <% } else { %>
-    <div class="list">
+    <ul class="list list--plain" role="list">
       <% announcements.forEach(function (item, index) { %>
-        <div class="list__item">
+        <li class="list__item">
           <div class="list__grow">
             <span class="list__title"><%= item.title %></span>
             <% if (item.body) { %><div class="list__meta"><%= item.body %></div><% } %>
@@ -29,17 +29,16 @@
             <% } %>
           </div>
 
-          <% if (!item.is_published) { %>
-            <span class="pill pill--quiet"><%= t('staff.announcements.draft') %></span>
-          <% } %>
-
-          <div class="btn-row no-wrap-row">
+          <div class="list__end">
+            <% if (!item.is_published) { %>
+              <span class="pill pill--quiet"><%= t('staff.announcements.draft') %></span>
+            <% } %>
             <% if (index > 0) { %>
               <form method="post" action="/staff/announcements/<%= item.id %>/move">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <input type="hidden" name="direction" value="up">
                 <button class="btn btn--ghost btn--small" type="submit"
-                        aria-label="<%= t('staff.announcements.moveUp') %>">↑</button>
+                        aria-label="<%= t('staff.announcements.moveUp') %>: <%= item.title %>"><%- include('../../partials/icon', { name: 'arrow-up', size: 15 }) %></button>
               </form>
             <% } %>
             <% if (index < announcements.length - 1) { %>
@@ -47,23 +46,24 @@
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <input type="hidden" name="direction" value="down">
                 <button class="btn btn--ghost btn--small" type="submit"
-                        aria-label="<%= t('staff.announcements.moveDown') %>">↓</button>
+                        aria-label="<%= t('staff.announcements.moveDown') %>: <%= item.title %>"><%- include('../../partials/icon', { name: 'arrow-down', size: 15 }) %></button>
               </form>
             <% } %>
-            <a class="btn btn--ghost btn--small" href="/staff/announcements?edit=<%= item.id %>">
-              <%= t('common.edit') %>
-            </a>
-            <form method="post" action="/staff/announcements/<%= item.id %>/delete">
+            <a class="btn btn--ghost btn--small" href="/staff/announcements?edit=<%= item.id %>#edit"
+               aria-label="<%= t('common.edit') %>: <%= item.title %>"><%= t('common.edit') %></a>
+            <form method="post" action="/staff/announcements/<%= item.id %>/delete"
+                  data-confirm="<%= t('staff.announcements.deleteConfirm', { title: item.title }) %>">
               <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-              <button class="btn btn--ghost btn--small" type="submit"><%= t('common.delete') %></button>
+              <button class="btn btn--quiet btn--small" type="submit"
+                      aria-label="<%= t('common.delete') %>: <%= item.title %>"><%= t('common.delete') %></button>
             </form>
           </div>
-        </div>
+        </li>
       <% }); %>
-    </div>
+    </ul>
   <% } %>
 
-  <section class="panel">
+  <section class="panel form-column" id="edit">
     <h2><%= editing ? t('common.edit') : t('staff.announcements.add') %></h2>
 
     <form method="post"
@@ -73,8 +73,8 @@
       <div>
         <label class="field__label" for="title"><%= t('staff.field.title') %></label>
         <input type="text" id="title" name="title" value="<%= values.title %>" required
-               maxlength="200" <%- errors.title ? 'aria-invalid="true"' : '' %>>
-        <%- include('../partials/field-error', { hasT: hasT, code: errors.title, t: t }) %>
+               maxlength="200" <%- fieldState('title', { error: errors.title }) %>>
+        <%- include('../partials/field-error', { id: 'title', hasT: hasT, code: errors.title, t: t }) %>
       </div>
 
       <div>
@@ -88,20 +88,20 @@
         <label class="field__label" for="link_url"><%= t('staff.announcements.link') %>
           <span class="field__optional"><%= t('common.optional') %></span>
         </label>
-        <span class="field__hint"><%= t('staff.announcements.linkHint') %></span>
+        <span class="field__hint" id="link_url-hint"><%= t('staff.announcements.linkHint') %></span>
         <input type="url" id="link_url" name="link_url" value="<%= values.link_url %>"
                maxlength="500" placeholder="https://" autocomplete="off"
-               <%- errors.link_url ? 'aria-invalid="true"' : '' %>>
-        <%- include('../partials/field-error', { hasT: hasT, code: errors.link_url, t: t }) %>
+               <%- fieldState('link_url', { error: errors.link_url, hint: true }) %>>
+        <%- include('../partials/field-error', { id: 'link_url', hasT: hasT, code: errors.link_url, t: t }) %>
       </div>
 
-      <label class="filter__option">
+      <label class="filter__option filter__option--lone">
         <input type="checkbox" name="link_new_tab" value="1"
                <%= values.link_new_tab ? 'checked' : '' %>>
         <span><%= t('staff.announcements.newTab') %></span>
       </label>
 
-      <label class="filter__option">
+      <label class="filter__option filter__option--lone">
         <input type="checkbox" name="is_published" value="1"
                <%= values.is_published ? 'checked' : '' %>>
         <span><%= t('staff.announcements.published') %></span>

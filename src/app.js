@@ -19,6 +19,14 @@ import { config as defaultConfig } from './config.js';
 import { getDatabase } from './db/index.js';
 import { countStaff } from './db/queries/staff.js';
 import { createAssets } from './lib/assets.js';
+import {
+  clothFor,
+  daysLate,
+  fieldState,
+  formatDate,
+  initials,
+  languageName,
+} from './lib/format.js';
 import { normalize } from './lib/normalize.js';
 import {
   LANG_COOKIE,
@@ -309,7 +317,11 @@ export async function buildApp({ config = defaultConfig, logger, db, onRoute } =
     cacheControl: false,
     setHeaders(reply, filePath) {
       const name = path.relative(publicRoot, filePath).split(path.sep).join('/');
-      reply.header('cache-control', assetCacheControl(assets.isCurrent(name, reply.request.query?.v), config));
+      // Fonts are named from inside the stylesheet, where there is no template
+      // to add a fingerprint. They need none: a typeface is replaced by a file
+      // with another name, never edited.
+      const keep = name.startsWith('fonts/') || assets.isCurrent(name, reply.request.query?.v);
+      reply.header('cache-control', assetCacheControl(keep, config));
     },
   });
 
@@ -446,6 +458,13 @@ export async function buildApp({ config = defaultConfig, logger, db, onRoute } =
       // see views/next/partials/suggest.ejs. Exposed here rather than
       // computed in each query so there is one place it can be forgotten.
       fold: normalize,
+      // How values become something a person reads — see src/lib/format.js.
+      formatDate: (iso) => formatDate(iso, request.lang),
+      languageName: (code) => languageName(code, request.lang),
+      daysLate,
+      initials,
+      clothFor,
+      fieldState,
       lang: request.lang,
       theme: request.theme,
       uiFlavour: request.uiFlavour,
@@ -605,13 +624,13 @@ function usableBrandIcon(db, config) {
 /**
  * How long a browser may keep a stylesheet, a script or a font.
  *
- * For good when the address carries the file's current fingerprint. An address
- * without one — a bookmark, a page saved before an update — is worth an hour,
+ * For good when the address names exactly these contents. An address that does
+ * not — a bookmark, a page saved before an update — is worth an hour,
  * after which the browser asks again.
  */
-function assetCacheControl(isCurrent, config) {
+function assetCacheControl(keep, config) {
   if (!config.isProduction) return 'no-cache';
-  return isCurrent ? 'public, max-age=31536000, immutable' : 'public, max-age=3600';
+  return keep ? 'public, max-age=31536000, immutable' : 'public, max-age=3600';
 }
 
 /**

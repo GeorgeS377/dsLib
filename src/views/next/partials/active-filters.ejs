@@ -1,0 +1,28 @@
+<%#
+  What the results are narrowed to, each with its own way off.
+
+  The panel shows which boxes are ticked, but on a phone it is folded and in a
+  long list the ticked one is out of sight. These are links, so taking one
+  filter off works with no scripting.
+
+  Expects: t, activeFilters ([{ label, removeUrl }]), clearUrl.
+-%>
+<% if (activeFilters.length > 0) { %>
+  <div class="active-filters">
+    <span class="label" id="active-filters-label"><%= t('search.filter.activeLabel') %></span>
+    <ul class="chips" role="list" aria-labelledby="active-filters-label">
+      <% activeFilters.forEach(function (filter) { %>
+        <li>
+          <a class="chip chip--link" href="<%= filter.removeUrl %>" data-live-link>
+            <span class="visually-hidden"><%= t('search.filter.remove') %></span>
+            <%= filter.label %>
+            <%- include('../../partials/icon', { name: 'close', size: 12 }) %>
+          </a>
+        </li>
+      <% }); %>
+    </ul>
+    <% if (activeFilters.length > 1) { %>
+      <a class="small" href="<%= clearUrl %>" data-live-link><%= t('search.clearFilters') %></a>
+    <% } %>
+  </div>
+<% } %>

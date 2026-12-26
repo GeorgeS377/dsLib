@@ -13,20 +13,20 @@
 
   <section>
     <h1><%= t('staff.search.title') %></h1>
-    <form class="search search--wide mt-4" method="get" action="/staff/search" role="search"
+    <form class="search search--lead mt-4" method="get" action="/staff/search" role="search"
           data-live-search>
       <label class="visually-hidden" for="q"><%= t('staff.search.label') %></label>
       <input type="search" id="q" name="q" value="<%= q %>" autocomplete="off"
              placeholder="<%= t('staff.search.label') %>" <%- q ? '' : 'autofocus' %>>
-      <button class="btn" type="submit">
-        <%- include('../../partials/icon', { name: 'search', size: 17 }) %>
-        <%= t('common.search') %>
+      <button class="btn" type="submit" aria-label="<%= t('common.search') %>">
+        <%- include('../../partials/icon', { name: 'search', size: 18 }) %>
+        <span class="btn__label"><%= t('common.search') %></span>
       </button>
     </form>
     <p class="field__hint mt-2"><%= t('staff.search.hint') %></p>
   </section>
 
-  <div data-live-results>
+  <div class="stack-lg" data-live-results>
   <% if (!searched) { %>
     <div class="state">
       <h2 class="state__title"><%= t('staff.search.start') %></h2>
@@ -42,12 +42,12 @@
   <% if (books.length > 0) { %>
     <section>
       <h2 class="label"><%= t('staff.search.books') %></h2>
-      <div class="list mt-2">
+      <ul class="list list--plain mt-3" role="list">
         <% books.forEach(function (book) { %>
-          <div class="list__item">
-            <span class="cover" aria-hidden="true">
-              <%- include('../../partials/icon', { name: 'shelf', size: 18 }) %>
-            </span>
+          <li class="list__item">
+            <%- include('../partials/cover', { size: 'row', book: {
+                  id: book.book_id, title: book.book_title,
+                  cover_path: book.cover_path, cover_thumb_path: book.cover_thumb_path } }) %>
             <div class="list__grow">
               <a class="list__title list__link" href="/staff/books/<%= book.book_id %>"><%= book.book_title %></a>
               <div class="list__meta">
@@ -58,10 +58,8 @@
                 <% } %>
               </div>
             </div>
-            <span class="pill <%= book.available_count > 0 ? '' : 'pill--warn' %>">
-              <%= t('staff.loans.availableOf', {
-                    available: book.available_count, total: book.copy_count , count: book.copy_count}) %>
-            </span>
+            <div class="list__end">
+            <%- include('../partials/availability', { t: t, available: book.available_count, total: book.copy_count }) %>
             <% if (book.available_count > 0) { %>
               <a class="btn btn--small" href="/staff/loans/checkout?copy=<%= book.available_ids[0] %>">
                 <%= t('staff.action.checkout') %>
@@ -71,24 +69,20 @@
                 <%= t('staff.search.view') %>
               </a>
             <% } %>
-          </div>
+            </div>
+          </li>
         <% }); %>
-      </div>
+      </ul>
     </section>
   <% } %>
 
   <% if (borrowers.length > 0) { %>
     <section>
       <h2 class="label"><%= t('staff.search.readers') %></h2>
-      <div class="list mt-2">
+      <ul class="list list--plain mt-3" role="list">
         <% borrowers.forEach(function (person) { %>
-          <%
-            const initials = String(person.display_name || '')
-              .split(/\s+/).filter(Boolean).slice(0, 2)
-              .map(function (part) { return part[0]; }).join('').toUpperCase();
-          -%>
-          <div class="list__item">
-            <span class="initials" aria-hidden="true"><%= initials %></span>
+          <li class="list__item">
+            <span class="initials" aria-hidden="true"><%= initials(person.display_name) %></span>
             <div class="list__grow">
               <a class="list__title list__link" href="/staff/borrowers/<%= person.id %>"><%= person.display_name %></a>
               <div class="list__meta">
@@ -98,6 +92,7 @@
                       : t('staff.search.holdingNone') %>
               </div>
             </div>
+            <div class="list__end">
             <% if (person.overdue_loans > 0) { %>
               <span class="pill pill--warn"><%= t('staff.stat.overdue') %></span>
             <% } %>
@@ -110,9 +105,10 @@
                 <%= t('staff.search.view') %>
               </a>
             <% } %>
-          </div>
+            </div>
+          </li>
         <% }); %>
-      </div>
+      </ul>
     </section>
   <% } %>
   </div>

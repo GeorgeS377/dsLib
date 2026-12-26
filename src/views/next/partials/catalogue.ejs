@@ -1,0 +1,60 @@
+<%#
+  The catalogue itself: filters on one side, books on the other.
+
+  The front page and /books are the same thing at two addresses, so this is
+  the one copy of it. The filters used to run across the page above the
+  results, which on a laptop put the first book below the fold; beside them,
+  both are on screen at once.
+
+  In the source the filters come first, then the notices, then the books. That
+  is the order on a phone and with no stylesheet: controls, news, shelf.
+
+  Expects everything the filters and results partials do, plus `action` (the
+  page's own path), `activeFilters`, `clearUrl` and optionally `announcements`.
+-%>
+<div class="browse">
+  <div class="browse__filters">
+    <%- include('./filters', {
+          query: query, categories: categories, authors: authors, authorTotal: authorTotal,
+          years: years, languages: languages, action: action, hasFilters: hasFilters,
+          clearUrl: clearUrl, t: t }) %>
+  </div>
+
+  <div class="browse__main stack">
+    <% if (typeof announcements !== 'undefined') { %>
+      <%- include('./announcements', { t: t, announcements: announcements }) %>
+    <% } %>
+
+    <%# Everything in here updates as you type. The same markup is what a
+        plain form submission renders, so the two can never drift apart. -%>
+    <div class="stack" data-live-results>
+      <%- include('./active-filters', { t: t, activeFilters: activeFilters, clearUrl: clearUrl }) %>
+
+      <% if (results.total === 0) { %>
+        <div class="state">
+          <h2 class="state__title"><%= t('search.empty.title') %></h2>
+          <p role="status" data-live-count>
+            <% if (query.q) { %><%= t('search.empty.withQuery', { query: query.q }) %>
+            <% } else if (hasFilters) { %><%= t('search.empty.withFilters') %>
+            <% } else { %><%= t('search.empty.catalogue') %><% } %>
+          </p>
+          <% if (query.q || hasFilters) { %>
+            <p class="mt-4">
+              <a class="btn btn--ghost" href="<%= action %>" data-live-link>
+                <%= hasFilters ? t('search.clearFilters') : t('search.clearSearch') %>
+              </a>
+            </p>
+          <% } %>
+        </div>
+      <% } else { %>
+        <section aria-label="<%= t('search.title') %>">
+          <%- include('./results', {
+                results: results, range: range, viewMode: viewMode, viewUrl: viewUrl, t: t }) %>
+        </section>
+
+        <%- include('./pagination', {
+              results: results, pages: pages, pageUrl: pageUrl, t: t }) %>
+      <% } %>
+    </div>
+  </div>
+</div>

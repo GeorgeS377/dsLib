@@ -76,8 +76,8 @@
            maxlength="120"
            placeholder="<%= t('setup.library.namePlaceholder') %>"
            value="<%= name %>"
-           <% if (nameError) { %>aria-invalid="true"<% } %>>
-    <%- include('../partials/field-error', { code: nameError, t: t, hasT: hasT }) %>
+           <%- fieldState('library-name', { error: nameError }) %>>
+    <%- include('../partials/field-error', { id: 'library-name', code: nameError, t: t, hasT: hasT }) %>
   </div>
 
   <div class="btn-row setup__actions">

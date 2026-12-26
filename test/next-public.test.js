@@ -221,14 +221,18 @@ describe('what a public page must never show', () => {
 });
 
 describe('the front page with announcements', () => {
-  it('puts the filters and the announcements side by side', async () => {
+  it('puts the filters beside the announcements and the books, not above them', async () => {
     // Stacked, the announcements pushed the filters and the results down the
-    // page; they are two different things being read at once, not a sequence.
+    // page; they are different things being read at once, not a sequence.
     createAnnouncement(db, { title: 'Κλειστά την Τρίτη', isPublished: true });
     const page = await get('/');
     assert.equal(page.statusCode, 200);
 
-    assert.match(page.body, /class="home-split"/, 'the two are not in a shared row');
+    assert.match(
+      page.body,
+      /class="browse"[\s\S]*class="browse__filters"[\s\S]*class="browse__main/,
+      'the two are not in a shared row',
+    );
 
     // Filters first in the source, so with no stylesheet and on a narrow
     // screen the controls come before the notices rather than after them.
@@ -237,14 +241,14 @@ describe('the front page with announcements', () => {
     assert.ok(filtersAt > -1, 'the filters are missing');
     assert.ok(announceAt > -1, 'the announcement is missing');
     assert.ok(filtersAt < announceAt, 'the notices come before the controls');
+    assert.ok(announceAt < page.body.indexOf('data-live-results'), 'the notices are lost under the books');
   });
 
-  it('shows no empty row when there is nothing announced', async () => {
-    // A row with one thing in it would leave the filters half-width for no
-    // reason.
+  it('shows no empty panel when there is nothing announced', async () => {
+    // A heading over nothing, on every visit, teaches people not to read it.
     for (const row of listAnnouncements(db)) deleteAnnouncement(db, row.id);
     const page = await get('/');
-    assert.ok(!page.body.includes('home-split'), 'an empty half was still laid out');
+    assert.ok(!page.body.includes('Ανακοινώσεις'), 'an empty panel was still laid out');
   });
 });
 

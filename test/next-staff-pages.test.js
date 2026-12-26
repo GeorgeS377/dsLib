@@ -147,7 +147,7 @@ describe('every staff page in the second interface', () => {
     ]) {
       const response = await get(url);
       assert.equal(response.statusCode, 200, `${url} did not render`);
-      const crumbs = response.body.match(/<nav[^>]*class="small muted"[^>]*>/g) ?? [];
+      const crumbs = response.body.match(/<nav[^>]*class="crumbs[^"]*"[^>]*>/g) ?? [];
       assert.deepEqual(crumbs, [], `${url} still has a redundant breadcrumb`);
     }
   });
@@ -156,7 +156,7 @@ describe('every staff page in the second interface', () => {
     // "Κατάλογος · <title>" is two levels deep; the top bar can only express
     // the first. Removing this one would cost a real way back.
     const response = await get(`/staff/books/${fixtures.books.odyssey}/copies`);
-    const crumb = response.body.match(/<nav[^>]*class="small muted"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+    const crumb = response.body.match(/<nav[^>]*class="crumbs[^"]*"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
     assert.ok(crumb, 'the copies trail went with the redundant ones');
     assert.ok(crumb.includes('href="/staff/books"'), 'the trail lost its first level');
     assert.ok(

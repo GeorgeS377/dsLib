@@ -1,27 +1,26 @@
 <%# One subject or one author: the same results, under their own heading. -%>
 <div class="stack-lg">
 
-  <div>
-    <nav aria-label="<%= t('nav.breadcrumb') %>" class="small muted">
-      <a href="/books"><%= t('nav.catalogue') %></a>
-    </nav>
-    <h1 class="mt-2"><%= heading %></h1>
-    <% if (lead) { %><p class="muted mt-2"><%= lead %></p><% } %>
+  <div class="lead">
+    <h1><%= heading %></h1>
+    <% if (lead) { %><p class="muted"><%= lead %></p><% } %>
   </div>
 
-  <% if (results.total === 0) { %>
-    <div class="state">
-      <h2 class="state__title"><%= t('search.empty.title') %></h2>
-      <p><%= t('search.empty.catalogue') %></p>
-    </div>
-  <% } else { %>
-    <section>
-      <%- include('../partials/results', {
-            results: results, range: range, viewMode: viewMode, viewUrl: viewUrl, t: t }) %>
-    </section>
+  <div class="stack" data-live-results>
+    <% if (results.total === 0) { %>
+      <div class="state">
+        <h2 class="state__title"><%= t('search.empty.title') %></h2>
+        <p><%= t('search.empty.catalogue') %></p>
+      </div>
+    <% } else { %>
+      <section aria-label="<%= t('search.title') %>">
+        <%- include('../partials/results', {
+              results: results, range: range, viewMode: viewMode, viewUrl: viewUrl, t: t }) %>
+      </section>
 
-    <%- include('../partials/pagination', {
-          results: results, pages: pages, pageUrl: pageUrl, t: t }) %>
-  <% } %>
+      <%- include('../partials/pagination', {
+            results: results, pages: pages, pageUrl: pageUrl, t: t }) %>
+    <% } %>
+  </div>
 
 </div>

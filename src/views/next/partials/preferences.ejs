@@ -1,0 +1,15 @@
+<%#
+  Language and theme, in the footer of every page. Links rather than buttons
+  with script: each sets a cookie on the server and comes back.
+
+  Expects: t, theme, themeUrl, supportedLangs, lang, langUrl.
+-%>
+<a class="foot__link" href="<%= themeUrl(theme === 'dark' ? 'light' : 'dark') %>">
+  <%- include('../../partials/icon', { name: theme === 'dark' ? 'sun' : 'moon', size: 15 }) %>
+  <%= theme === 'dark' ? t('theme.switchToLight') : t('theme.switchToDark') %>
+</a>
+<% supportedLangs.forEach(function (code) { %>
+  <% if (code !== lang) { %>
+    <a class="foot__link" href="<%= langUrl(code) %>" lang="<%= code %>" hreflang="<%= code %>"><%= t('lang.' + code) %></a>
+  <% } %>
+<% }); %>

@@ -5,10 +5,14 @@
   message text is built in JavaScript. A code with its own `error.field.<code>`
   entry gets that message; anything else falls back to a generic one.
 
-  Expects `code` and `hasT`.
+  Pass the field's `id` as well and the message can be pointed at: fieldState()
+  puts the matching aria-describedby on the box itself.
+
+  Expects `code` and `hasT`; `id` is optional.
 -%>
 <% if (code) { %>
-  <span class="field__error">
+  <span class="field__error"<% if (typeof id !== 'undefined') { %> id="<%= id %>-error"<% } %>>
+    <%- include('../../partials/icon', { name: 'warning', size: 15 }) %>
     <%= hasT('error.field.' + code) ? t('error.field.' + code) : t('error.field.generic') %>
   </span>
 <% } %>

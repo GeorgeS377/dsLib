@@ -30,22 +30,21 @@
 
     <div class="bar__who">
       <% if (staffUser) { %>
-        <a class="bar__who gap-2" href="/staff/account" >
-          <span class="bar__avatar" aria-hidden="true"><%= initials %></span>
+        <a class="bar__account" href="/staff/account" title="<%= t('staff.nav.account') %>">
+          <span class="bar__avatar" aria-hidden="true"><%= initials(staffUser.display_name) %></span>
           <span class="bar__name"><%= staffUser.display_name %></span>
         </a>
         <form method="post" action="/staff/logout">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
           <%# The word collapses to its icon on a phone, where the bar cannot
-              hold the brand and both labels; the accessible name stays. -%>
-          <button class="bar__out bar__out--button" type="submit"
-                  aria-label="<%= t('staff.logout') %>">
+              hold the brand and both labels; a screen reader still gets it. -%>
+          <button class="bar__out bar__out--button" type="submit">
             <%- include('../../partials/icon', { name: 'logout', size: 15 }) %>
             <span class="bar__out-label"><%= t('staff.logout') %></span>
           </button>
         </form>
       <% } else { %>
-        <a class="bar__out link-ink" href="/staff/login" >
+        <a class="bar__out link-ink" href="/staff/login">
           <%- include('../../partials/icon', { name: 'login', size: 15 }) %>
           <span class="bar__out-label"><%= t('nav.staff') %></span>
         </a>

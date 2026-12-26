@@ -8,6 +8,9 @@
 // inline script.
 'use strict';
 
+/** Where the filters stop standing beside the books and fold; as in next.css. */
+const FOLDS = window.matchMedia('(max-width: 63.999rem)');
+
 /** Auto-submit a filter or sort form when a control changes. */
 function enableAutoSubmit() {
   for (const form of document.querySelectorAll('form[data-autosubmit]')) {
@@ -40,6 +43,67 @@ function enableConfirmations() {
       }
     });
   }
+}
+
+/**
+ * Ignore the second press of a button that has already been pressed. The
+ * server would refuse a second loan of the same copy, but the librarian would
+ * be shown the refusal and not the success.
+ */
+function preventDoubleSubmit() {
+  // On the document, so it runs after a form's own confirmation has had its
+  // chance to cancel.
+  document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (event.defaultPrevented || form.method !== 'post') return;
+    if (form.dataset.sent) event.preventDefault();
+    form.dataset.sent = 'yes';
+  });
+  // A page brought back by the Back button is live again.
+  window.addEventListener('pageshow', () => {
+    for (const form of document.querySelectorAll('form[data-sent]')) delete form.dataset.sent;
+  });
+}
+
+/** After a refusal, start at the first thing to put right. */
+function focusFirstError() {
+  document.querySelector('[aria-invalid="true"]')?.focus();
+}
+
+/**
+ * Let the cover that was pressed become the cover on the title's own page.
+ *
+ * The stylesheet asks for the transition and names the large cover; this names
+ * the small one, at the moment it is pressed. Every other navigation opts out,
+ * so nothing else on the site fades. A browser without view transitions never
+ * fires the event and simply loads the page.
+ */
+function enableCoverTransition() {
+  let pressed = null;
+
+  document.addEventListener('click', (event) => {
+    const link = event.target.closest?.('.tile__title');
+    const cover = link?.closest('.tile')?.querySelector('.tile__cover');
+    if (!cover) return;
+    // A related title is pressed on a page that has a large cover already, and
+    // a name can only be held by one element.
+    const large = document.querySelector('.cover--large');
+    if (large) large.style.viewTransitionName = 'none';
+    pressed = cover;
+    pressed.style.viewTransitionName = 'cover';
+  });
+
+  window.addEventListener('pageswap', (event) => {
+    if (!pressed) event.viewTransition?.skipTransition();
+  });
+
+  window.addEventListener('pageshow', () => {
+    if (!pressed) return;
+    pressed.style.viewTransitionName = '';
+    pressed = null;
+    const large = document.querySelector('.cover--large');
+    if (large) large.style.viewTransitionName = '';
+  });
 }
 
 /** Give the search box focus on the home page, where searching is the point. */
@@ -95,6 +159,10 @@ function enableRepeatableFields() {
 }
 
 
+/** Someone who asked for less movement is taken there, not scrolled there. */
+const scrollBehaviour = () =>
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+
 /**
  * Update the results in place instead of loading a new page.
  *
@@ -106,7 +174,8 @@ function enableRepeatableFields() {
  *
  * The page being fetched is exactly the page the link or form would have
  * loaded, so there is no second renderer to keep in step, and with scripting
- * off every one of them still works as a plain link or form.
+ * off every one of them still works as a plain link or form. If anything goes
+ * wrong with the fetch, that is also the fallback: go there properly.
  */
 function enableLiveResults() {
   const target = document.querySelector('[data-live-results]');
@@ -114,40 +183,115 @@ function enableLiveResults() {
 
   let pending;
   let timer;
+  // What is on screen, to tell a real step through history from the address
+  // bar merely gaining a #fragment.
+  let shown = window.location.pathname + window.location.search;
+  // Whether the last change came from the keyboard; see `remember` below.
+  let typing = false;
 
-  const show = async (url, { keepScroll = true } = {}) => {
+  // Said out loud when the results change. It has to be an element that was
+  // already here: a live region that arrives along with its text is not
+  // announced, and everything inside the results is replaced each time.
+  const status = document.createElement('p');
+  status.className = 'visually-hidden';
+  status.setAttribute('role', 'status');
+  target.before(status);
+  target.tabIndex = -1;
+  target.style.outline = 'none';
+
+  /**
+   * @param {string} url
+   * @param {object} [options]
+   * @param {'push' | 'replace' | null} [options.remember] What this does to
+   *   the Back button. A step through history must not add to it: it did once,
+   *   and Back then returned to the same page however often it was pressed.
+   */
+  const show = async (url, { remember = 'push' } = {}) => {
     // One request in flight: typing quickly otherwise lands results in
     // whatever order the server answers, which is not the order asked for.
     pending?.abort();
-    pending = new AbortController();
+    const controller = new AbortController();
+    pending = controller;
     target.setAttribute('aria-busy', 'true');
 
     try {
-      const response = await fetch(url, { signal: pending.signal });
-      if (!response.ok) return;
-
-      const fresh = new DOMParser()
-        .parseFromString(await response.text(), 'text/html')
-        .querySelector('[data-live-results]');
-      if (!fresh) return;
+      const response = await fetch(url, { signal: controller.signal });
+      const fresh = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const results = fresh.querySelector('[data-live-results]');
+      // Signed out meanwhile, over the limit, or an error page: whatever it
+      // is, it deserves to be seen rather than swallowed.
+      if (!response.ok || !results) {
+        window.location.assign(url);
+        return;
+      }
 
       const before = window.scrollY;
-      target.replaceChildren(...fresh.childNodes);
-      if (keepScroll) window.scrollTo({ top: before });
+      const focused = target.contains(document.activeElement) ? document.activeElement : null;
 
-      // The address bar follows, so a filtered page can still be shared,
-      // reloaded, or reached with the back button.
-      window.history.pushState({}, '', url);
+      target.replaceChildren(...results.childNodes);
+      // The few things outside the results that describe them: the heading,
+      // how many filters are on, the way to clear them.
+      for (const part of document.querySelectorAll('[data-live-part]')) {
+        const replacement = fresh.querySelector(`[data-live-part="${part.dataset.livePart}"]`);
+        if (replacement) part.replaceChildren(...replacement.childNodes);
+      }
+      document.title = fresh.title;
+      window.scrollTo({ top: before });
+
+      // The link that was pressed is gone with the old results. Its successor
+      // gets the focus, or the results themselves: otherwise the keyboard is
+      // sent back to the top of the page.
+      if (focused) {
+        const name = focused.textContent.trim();
+        const successor = [...target.querySelectorAll('a')].find((a) => a.textContent.trim() === name);
+        (successor ?? target).focus({ preventScroll: true });
+      }
+
+      status.textContent = target.querySelector('[data-live-count]')?.textContent.trim() ?? '';
+
+      const address = new URL(url, window.location.href);
+      if (remember === 'push') window.history.pushState({}, '', address);
+      if (remember === 'replace') window.history.replaceState({}, '', address);
+      shown = address.pathname + address.search;
+      // A box being typed in is left alone — it is ahead of the results, not
+      // behind them — except when the change came from the Back button.
+      syncForms(address.searchParams, { skip: remember && document.activeElement });
     } catch (error) {
-      if (error.name !== 'AbortError') throw error;
+      if (error.name === 'AbortError') return;
+      window.location.assign(url);
     } finally {
-      target.setAttribute('aria-busy', 'false');
+      // Only if this is still the latest request: an aborted one finishing
+      // must not clear the state of the one that replaced it.
+      if (pending === controller) target.setAttribute('aria-busy', 'false');
     }
   };
 
   const search = document.querySelector('form[data-live-search]');
   const input = search?.querySelector('input[type="search"]');
   const forms = [...document.querySelectorAll('form[data-live-search], form[data-live-form]')];
+
+  /**
+   * Make the boxes say what the results show.
+   *
+   * After Back, or after a filter is taken off with its own link, the ticks
+   * in the panel belong to a question nobody is asking any more — and the
+   * next press of Apply would have asked it again.
+   */
+  const syncForms = (params, { skip } = {}) => {
+    for (const form of forms) {
+      for (const control of form.elements) {
+        if (!control.name) continue;
+        if (control.type === 'checkbox') {
+          control.checked = params.getAll(control.name).includes(control.value);
+        } else if (control.tagName === 'SELECT') {
+          control.value = params.get(control.name) ?? '';
+          if (control.selectedIndex === -1) control.selectedIndex = 0;
+        } else if (control.type === 'search' && control !== skip) {
+          control.value = params.get(control.name) ?? '';
+        }
+      }
+    }
+  };
 
   /**
    * The URL for what is currently asked for.
@@ -165,6 +309,9 @@ function enableLiveResults() {
         // Page: a changed filter returns to the first one, since keeping the
         // old number often lands on a page that no longer exists.
         if (key === 'q' || key === 'page' || value === '') continue;
+        // The order the books come in anyway is not worth a place in an
+        // address somebody may copy.
+        if (key === 'sort' && value === form.elements.sort.options[0].value) continue;
         params.append(key, value);
       }
     }
@@ -180,7 +327,12 @@ function enableLiveResults() {
       window.clearTimeout(timer);
       // Long enough that a word typed at speed is one request, short enough
       // to feel like it is keeping up.
-      timer = window.setTimeout(() => show(currentUrl()), 250);
+      timer = window.setTimeout(() => {
+        // One step in history for the whole of a search, not one per pause
+        // for thought: Back should leave the search, not replay it.
+        show(currentUrl(), { remember: typing ? 'replace' : 'push' });
+        typing = true;
+      }, 250);
     });
   }
 
@@ -189,7 +341,17 @@ function enableLiveResults() {
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       window.clearTimeout(timer);
-      show(currentUrl());
+      const url = currentUrl();
+      show(url, { remember: typing ? 'replace' : 'push' });
+      typing = false;
+
+      // Folded over the page on a small screen, the panel would hide the very
+      // thing it was asked for.
+      const fold = form.querySelector('[data-filters]');
+      if (fold && fold.scrollHeight > window.innerHeight / 2 && FOLDS.matches) {
+        fold.open = false;
+        target.scrollIntoView({ block: 'start', behavior: scrollBehaviour() });
+      }
     });
   }
 
@@ -200,17 +362,22 @@ function enableLiveResults() {
     if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
 
     event.preventDefault();
+    window.clearTimeout(timer);
+    typing = false;
     // Paging is the one case where staying put is wrong: the new page starts
     // above where you are standing, so bring its top into view.
     const paging = link.hasAttribute('data-live-page');
-    show(link.href, { keepScroll: !paging });
-    if (paging) target.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    show(link.href);
+    if (paging) target.scrollIntoView({ block: 'start', behavior: scrollBehaviour() });
   });
 
   // The back button should undo a filter, not leave the page lying about
   // what it is showing.
   window.addEventListener('popstate', () => {
-    show(window.location.href, { keepScroll: false });
+    if (window.location.pathname + window.location.search === shown) return;
+    window.clearTimeout(timer);
+    typing = false;
+    show(window.location.href, { remember: null });
   });
 }
 
@@ -657,15 +824,11 @@ function enablePasswordReveal() {
  * 390px the first book sat 1270 pixels down the page, which is a screen and
  * a half of controls before any of the thing you came for.
  *
- * A reader who already has filters on keeps them open — closing them would
- * hide the reason the results look the way they do.
+ * Closed even with filters on: the ones in force are listed above the results,
+ * each with its own way off, so nothing is hidden by folding the rest.
  */
 function enableFilterCollapse() {
-  const narrow = window.matchMedia('(max-width: 47.999rem)');
-
   for (const filters of document.querySelectorAll('[data-filters]')) {
-    const active = Number(filters.dataset.filterCount) || 0;
-
     // Once a reader opens the fold themselves, a later resize must not shut
     // it again. Setting .open fires toggle too, and asynchronously, so those
     // are marked as ours or every automatic change would read as a choice.
@@ -678,14 +841,14 @@ function enableFilterCollapse() {
 
     const apply = () => {
       if (touched) return;
-      const wanted = !narrow.matches || active > 0;
+      const wanted = !FOLDS.matches;
       if (filters.open === wanted) return;
       ours = true;
       filters.open = wanted;
     };
 
     apply();
-    narrow.addEventListener('change', apply);
+    FOLDS.addEventListener('change', apply);
   }
 }
 
@@ -699,4 +862,7 @@ document.addEventListener('DOMContentLoaded', () => {
   enableCoverCropper();
   enablePasswordReveal();
   enableFilterCollapse();
+  preventDoubleSubmit();
+  enableCoverTransition();
+  focusFirstError();
 });

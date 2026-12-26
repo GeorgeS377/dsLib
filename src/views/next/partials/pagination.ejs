@@ -6,7 +6,7 @@
   parameters — this is what makes filters survive page navigation.
 -%>
 <% if (results.totalPages > 1) { %>
-  <nav class="row" aria-label="<%= t('pagination.label') %>" class="centre-row">
+  <nav class="pager" aria-label="<%= t('pagination.label') %>">
     <% if (results.page > 1) { %>
       <a class="btn btn--ghost btn--small" href="<%= pageUrl(results.page - 1) %>" rel="prev"
          data-live-link data-live-page>
@@ -15,17 +15,26 @@
       </a>
     <% } %>
 
-    <% pages.forEach(function (page) { %>
-      <% if (page === null) { %>
-        <span class="faint" aria-hidden="true">…</span>
-      <% } else if (page === results.page) { %>
-        <span class="btn btn--small" aria-current="page"
-              aria-label="<%= t('pagination.page', { current: page, total: results.totalPages }) %>"><%= page %></span>
-      <% } else { %>
-        <a class="btn btn--ghost btn--small" href="<%= pageUrl(page) %>"
-           data-live-link data-live-page><%= page %></a>
-      <% } %>
-    <% }); %>
+    <%# The numbers go on a phone, where they wrapped onto three rows; the
+        place is said in words there instead. -%>
+    <span class="pager__where small muted"><%= t('pagination.page', {
+      current: results.page, total: results.totalPages }) %></span>
+
+    <span class="pager__pages">
+      <% pages.forEach(function (page) { %>
+        <% if (page === null) { %>
+          <span class="faint" aria-hidden="true">…</span>
+        <% } else if (page === results.page) { %>
+          <a class="btn btn--small" href="<%= pageUrl(page) %>" aria-current="page"
+             aria-label="<%= t('pagination.page', { current: page, total: results.totalPages }) %>"
+             data-live-link data-live-page><%= page %></a>
+        <% } else { %>
+          <a class="btn btn--ghost btn--small" href="<%= pageUrl(page) %>"
+             aria-label="<%= t('pagination.page', { current: page, total: results.totalPages }) %>"
+             data-live-link data-live-page><%= page %></a>
+        <% } %>
+      <% }); %>
+    </span>
 
     <% if (results.page < results.totalPages) { %>
       <a class="btn btn--ghost btn--small" href="<%= pageUrl(results.page + 1) %>" rel="next"

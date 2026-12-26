@@ -1,20 +1,23 @@
 /*
-  dsLib — second interface.
+  dsLib — the interface.
   ==========================================================================
 
-  A plain, square interface for people who use it a few times a term. The
-  decisions it encodes, from the mockup session:
+  The reasoning behind these values, and how to use them, is in THEME.md at
+  the root of the repository. The short version:
 
     * Panels, lists and cards have square corners; only buttons and inputs
       get 4px, enough to read as pressable.
     * Blue leads — it carries everything clickable. Orange is the brand mark,
       the rule under the current page, and anything needing attention. It is
       rare enough that it still registers when it appears.
-    * Orange never sits behind white text: #fb6222 behind white is 3.1:1,
-      under the 4.5:1 a person needs to read it. It appears as a mark, a 2px
-      rule, and dark-on-pale badges.
+    * Colour behind or beside text always clears 4.5:1, and the edge of a
+      control 3:1, in both themes. test/theme.test.js works the numbers out
+      from the tokens below, so a value that fails cannot be merged.
     * Nothing is hidden behind a control that has to be discovered. On a
-      phone the four everyday pages sit in a bar at the bottom.
+      phone the everyday pages sit in a bar at the bottom.
+    * One thing is allowed to be decorative: a book with no cover image is
+      drawn bound in cloth with a paper label. Everything around it stays
+      quiet so that it can be.
 
   Contents
     1. Tokens
@@ -23,35 +26,97 @@
     4. Panels and lists
     5. Forms and buttons
     6. Pills, flashes and states
-    7. Tables
-    8. Utilities
-    9. First-run setup
+    7. Books: covers, cloth, grid, a title's page
+    8. Browsing: layout, filters, notices, letters
+    9. Tables
+   10. Utilities
+   11. Cropper, suggestions, password reveal
+   12. First-run setup
+   13. Forced colours, print, motion
 */
 
 /* ------------------------------------------------------------- 1. Tokens */
 
+/* GFS Didot, by the Greek Font Society: the letter Greek schoolbooks were set
+   in for most of a century. It is used for page titles and on cloth covers and
+   nowhere else. 7 KB for Greek, 15 more if a page also needs Latin or digits.
+
+   font-display: optional — if it has not arrived by first paint the page keeps
+   the fallback instead of shifting under whoever has started reading, and has
+   the real one from the cache on the next page. */
+@font-face {
+  font-family: "GFS Didot";
+  font-weight: 400;
+  font-display: optional;
+  src: url("../fonts/gfs-didot-greek.woff2") format("woff2");
+  unicode-range: U+37A, U+37E, U+384-3CE;
+}
+
+@font-face {
+  font-family: "GFS Didot";
+  font-weight: 400;
+  font-display: optional;
+  src: url("../fonts/gfs-didot-latin.woff2") format("woff2");
+  unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2013-2014, U+2018-201E, U+2022, U+2026;
+}
+
+/* Ancient Greek titles keep their breathings and circumflexes. */
+@font-face {
+  font-family: "GFS Didot";
+  font-weight: 400;
+  font-display: optional;
+  src: url("../fonts/gfs-didot-polytonic.woff2") format("woff2");
+  unicode-range: U+1F00-1FFE;
+}
+
 :root {
+  color-scheme: light;
+
+  /* Blue: what can be pressed or followed. */
   --blue: #0086d4;
-  --blue-text: #0071b3;
+  --blue-text: #0069a6;
   --blue-pale: #e4f1fa;
   --blue-ink: #065a8c;
 
+  /* The filled button. Darker than --blue, which behind white text is 3.9:1. */
+  --action: #0069a6;
+  --action-hover: #00537f;
+  --on-action: #ffffff;
+
+  /* Orange: the mark, the current page, and what needs attention. */
   --orange: #fb6222;
   --orange-pale: #feeee6;
   --orange-ink: #9a3a06;
 
   --red: #b42318;
   --red-pale: #fdeceb;
+  --on-red: #ffffff;
 
   --bg: #f7f7f9;
   --surface: #ffffff;
   --sunken: #f1f1f4;
+
+  /* --line separates; --line-control is the edge of something you type in or
+     tick, and has to be findable on its own. */
   --line: #e3e3e8;
   --line-strong: #c9c9d2;
+  --line-control: #85858f;
 
   --ink: #1b1b1f;
   --ink-muted: #55555f;
-  --ink-faint: #85858f;
+  --ink-faint: #686873;
+
+  /* Bookcloth, and the paper label pasted on it. */
+  --cloth-1: #7a2836;
+  --cloth-2: #1f5240;
+  --cloth-3: #23426b;
+  --cloth-4: #7d5312;
+  --cloth-5: #573661;
+  --cloth-6: #1c5763;
+  --paper: #fbfaf6;
+  --paper-ink: #22201c;
+
+  --shadow-pop: 0 6px 16px rgb(0 0 0 / 14%);
 
   --r-control: 4px;
 
@@ -63,33 +128,53 @@
   --s-6: 32px;
   --s-7: 48px;
 
-  --measure: 72rem;
+  --measure: 74rem;
+  --prose: 38rem;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
     "Noto Sans", sans-serif;
+  --font-title: "GFS Didot", "Hoefler Text", Georgia, "Noto Serif", serif;
+
+  /* The height of the bar at the bottom of a phone, so that nothing which
+     scrolls into view stops underneath it. */
+  --tabbar: 58px;
 }
 
 :root[data-theme="dark"] {
+  color-scheme: dark;
+
   --blue: #3aa8e8;
   --blue-text: #6cc2f3;
   --blue-pale: #10293a;
   --blue-ink: #a9d9f5;
 
+  /* Dark ink on a light fill here: white on a blue pale enough to stand out
+     from this background is 2.6:1. */
+  --action: #57b6ec;
+  --action-hover: #86cbf3;
+  --on-action: #0b2230;
+
   --orange: #ff7a42;
   --orange-pale: #361a0e;
   --orange-ink: #ffb894;
 
-  --red: #ff6b5e;
+  --red: #ff8a7f;
   --red-pale: #3a1512;
+  --on-red: #2b0a07;
 
   --bg: #16161a;
   --surface: #1e1e23;
   --sunken: #26262c;
   --line: #33333a;
   --line-strong: #4a4a54;
+  --line-control: #7b7b87;
 
   --ink: #ececf0;
   --ink-muted: #b4b4bf;
-  --ink-faint: #8a8a95;
+  --ink-faint: #9c9ca8;
+
+  --paper: #e6e2d8;
+
+  --shadow-pop: 0 6px 20px rgb(0 0 0 / 55%);
 }
 
 /* --------------------------------------------------- 2. Reset and flow */
@@ -119,11 +204,11 @@
   margin-top: var(--s-6);
 }
 
-.panel > * + *,
+.panel > *:not([type="hidden"]) + *,
 fieldset > * + *,
 /* Row-shaped forms lay themselves out; everything else stacks. Without this
    a bare field div next to a fieldset had no gap at all.
-   
+
    `*:not([type="hidden"]) + *` and not `* + *`: a hidden input is still an
    element, so the plain version pushed every button that follows a CSRF token
    down by a row — which is what made the sign-out control and the reorder
@@ -157,6 +242,8 @@ svg {
 
 html {
   -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-block: var(--s-4);
 }
 
 body {
@@ -164,23 +251,29 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font);
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.5;
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  /* Room for the bottom nav so it never covers the last row of a page. */
-  padding-bottom: env(safe-area-inset-bottom);
 }
 
+/* A page title, in the title face. One weight, so size does the work that
+   bold does everywhere else. */
 h1 {
-  font-size: 1.5rem;
-  line-height: 1.25;
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: clamp(1.75rem, 1.45rem + 1.4vw, 2.375rem);
+  line-height: 1.15;
+  text-wrap: balance;
+  overflow-wrap: break-word;
 }
 
 h2 {
   font-size: 1.1875rem;
   line-height: 1.3;
+  text-wrap: balance;
 }
 
 h3 {
@@ -194,11 +287,12 @@ p {
 a {
   color: var(--blue-text);
   text-decoration-thickness: 1px;
-  text-underline-offset: 2px;
+  text-underline-offset: 3px;
 }
 
 a:hover {
-  color: var(--blue);
+  color: var(--action-hover);
+  text-decoration-thickness: 2px;
 }
 
 :focus-visible {
@@ -208,11 +302,12 @@ a:hover {
 
 .skip-link {
   position: absolute;
+  z-index: 30;
   left: var(--s-4);
   top: var(--s-2);
   padding: var(--s-2) var(--s-4);
   background: var(--surface);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line-control);
   border-radius: var(--r-control);
   transform: translateY(-200%);
 }
@@ -228,9 +323,31 @@ a:hover {
   padding-inline: var(--s-4);
 }
 
+@media (min-width: 48rem) {
+  .wrap {
+    padding-inline: var(--s-5);
+  }
+}
+
 main {
   flex: 1;
   padding-block: var(--s-5) var(--s-7);
+}
+
+@media (min-width: 48rem) {
+  main {
+    padding-block: var(--s-6) calc(var(--s-7) * 1.5);
+  }
+}
+
+/* The top of a page: its title, what it is, and often a search box. Closer
+   together than sections are, because it is one thing. */
+.lead > * + * {
+  margin-top: var(--s-3);
+}
+
+.lead > h1 + form {
+  margin-top: var(--s-4);
 }
 
 /* --------------------------------------------------------- 3. The shell */
@@ -244,7 +361,7 @@ main {
   display: flex;
   align-items: center;
   gap: var(--s-4);
-  min-height: 52px;
+  min-height: 56px;
   padding-block: var(--s-2);
 }
 
@@ -252,16 +369,22 @@ main {
   display: flex;
   align-items: center;
   gap: var(--s-2);
+  min-width: 0;
+  min-height: 40px;
   font-weight: 700;
   font-size: 0.9375rem;
+  line-height: 1.25;
   color: var(--ink);
   text-decoration: none;
-  flex: none;
+}
+
+.bar__brand:hover {
+  color: var(--ink);
 }
 
 .bar__mark {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   border-radius: var(--r-control);
   background: var(--orange);
   color: #fff;
@@ -286,9 +409,9 @@ main {
 }
 
 .bar__links {
-  display: flex;
-  gap: var(--s-4);
-  margin-inline-start: var(--s-3);
+  display: none;
+  gap: var(--s-5);
+  margin-inline-start: var(--s-4);
   font-size: 0.9375rem;
 }
 
@@ -335,18 +458,10 @@ main {
   transform: scaleX(1);
 }
 
-/* Someone who asked their system for less movement gets the same information
-   without it. */
-@media (prefers-reduced-motion: reduce) {
-  .bar__link::after {
-    transition: none;
-  }
-}
-
 .bar__who {
   display: flex;
   align-items: center;
-  gap: var(--s-2);
+  gap: var(--s-1);
   margin-inline-start: auto;
   font-size: 0.875rem;
   color: var(--ink-muted);
@@ -354,8 +469,8 @@ main {
 }
 
 .bar__avatar {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: var(--r-control);
   background: var(--blue-pale);
   color: var(--blue-ink);
@@ -376,38 +491,61 @@ main {
 /* The account name and the sign-out sit side by side, so they are built the
    same: same padding, same height, no underline until hovered. A plain link
    next to a button looked like something half-styled. */
-.bar__who > a,
+.bar__account,
 .bar__out {
   display: flex;
   align-items: center;
   gap: var(--s-2);
+  min-height: 40px;
   padding: var(--s-1) var(--s-2);
   border-radius: var(--r-control);
   text-decoration: none;
   line-height: 1.4;
 }
 
-.bar__who > a:hover,
+.bar__account {
+  color: var(--ink-muted);
+}
+
+.bar__account:hover,
 .bar__out:hover {
   background: var(--sunken);
+  color: var(--ink);
   text-decoration: none;
 }
 
 .bar__out {
   color: var(--red);
   font-weight: 600;
-  gap: var(--s-1);
 }
 
 .bar__out:hover {
   color: var(--red);
 }
 
-/* The four everyday pages, always visible, never behind a button that has to
-   be discovered. Phone only — above 48rem the links live in the bar. */
+.bar__out.link-ink:hover {
+  color: var(--action-hover);
+}
+
+/* The sign-out control is a submit, drawn as the link beside it. */
+.bar__out--button {
+  background: none;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bar__who form {
+  display: flex;
+}
+
+/* The everyday pages, always visible, never behind a button that has to be
+   discovered. Phone only — above the breakpoint the links live in the bar. */
 .tabbar {
   position: sticky;
   bottom: 0;
+  z-index: 10;
   display: flex;
   background: var(--surface);
   border-top: 1px solid var(--line);
@@ -418,9 +556,11 @@ main {
   flex: 1;
   display: grid;
   justify-items: center;
-  gap: 2px;
-  padding: var(--s-2) var(--s-1) calc(var(--s-2) - 2px);
-  font-size: 0.6875rem;
+  align-content: center;
+  gap: 3px;
+  min-height: var(--tabbar);
+  padding: var(--s-1);
+  font-size: 0.75rem;
   color: var(--ink-muted);
   text-decoration: none;
   border-top: 2px solid transparent;
@@ -433,33 +573,57 @@ main {
   border-top-color: var(--orange);
 }
 
-/* The links move to the bottom bar at 64rem, not 48rem: between those two
-   widths the brand, five links, the name and sign-out add up to more than the
-   bar can hold, and the page scrolled sideways rather than looking crowded.
-   Measured at 945px: 905px of content plus gaps and padding against 945px of
-   room. */
-@media (min-width: 64rem) {
-  .tabbar {
-    display: none;
-  }
-}
-
+/* The staff links move to the bottom bar at 64rem, not 48rem: between those
+   two widths the brand, five links, the name and sign-out add up to more than
+   the bar can hold, and the page scrolled sideways rather than looking
+   crowded. Measured at 945px: 905px of content plus gaps and padding against
+   945px of room. The catalogue has three links and fits from 48rem. */
 @media (max-width: 63.99rem) {
-  .bar__links {
-    display: none;
+  html:has(.tabbar:not(.tabbar--compact)) {
+    scroll-padding-bottom: calc(var(--tabbar) + var(--s-4));
   }
 }
 
 @media (max-width: 47.99rem) {
+  html:has(.tabbar) {
+    scroll-padding-bottom: calc(var(--tabbar) + var(--s-4));
+  }
+
+  /* Out of sight rather than gone: the initials and the door mean nothing to
+     a screen reader, so the words have to stay. */
   .bar__name,
   .bar__out-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (min-width: 48rem) {
+  .bar--public .bar__links {
+    display: flex;
+  }
+
+  .tabbar--compact {
+    display: none;
+  }
+}
+
+@media (min-width: 64rem) {
+  .bar__links {
+    display: flex;
+  }
+
+  .tabbar {
     display: none;
   }
 }
 
 .foot {
   border-top: 1px solid var(--line);
-  padding-block: var(--s-4);
+  padding-block: var(--s-3);
   font-size: 0.875rem;
   color: var(--ink-faint);
 }
@@ -468,11 +632,26 @@ main {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-3) var(--s-5);
+  gap: var(--s-1) var(--s-5);
 }
 
-.foot__spacer {
-  margin-inline-start: auto;
+.foot__name {
+  margin-inline-end: auto;
+}
+
+.foot__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  color: var(--ink-muted);
+}
+
+@media (max-width: 47.99rem) {
+  .foot__name {
+    flex-basis: 100%;
+    padding-block: var(--s-2) 0;
+  }
 }
 
 /* ------------------------------------------------- 4. Panels and lists */
@@ -480,27 +659,37 @@ main {
 .panel {
   background: var(--surface);
   border: 1px solid var(--line);
-  padding: var(--s-5);
+  padding: var(--s-4);
+}
+
+@media (min-width: 48rem) {
+  .panel {
+    padding: var(--s-5);
+  }
 }
 
 .panel__head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: var(--s-3);
 }
 
 .label {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   color: var(--ink-muted);
-  letter-spacing: 0.03em;
 }
 
 .list {
   background: var(--surface);
   border: 1px solid var(--line);
+}
+
+.list--plain {
+  list-style: none;
+  padding: 0;
 }
 
 .list__item {
@@ -512,7 +701,8 @@ main {
   position: relative;
 }
 
-.list__item:last-child {
+.list > :last-child,
+.list > :last-child > .list__item {
   border-bottom: 0;
 }
 
@@ -524,12 +714,25 @@ main {
 .list__title {
   font-size: 0.9375rem;
   font-weight: 650;
+  overflow-wrap: break-word;
+}
+
+/* Twenty-four pixels at least, for a finger, however small the text. */
+a.list__title,
+.index-card__name,
+.meta a,
+.crumbs a {
+  display: inline-block;
+  min-height: 24px;
+  line-height: 24px;
 }
 
 .list__meta {
+  display: block;
   font-size: 0.8125rem;
   color: var(--ink-muted);
   margin-top: 2px;
+  overflow-wrap: break-word;
 }
 
 .list__link {
@@ -542,22 +745,45 @@ main {
   text-decoration: underline;
 }
 
-.cover {
-  width: 36px;
-  height: 50px;
+/* Whatever sits at the end of a row: how many are in, and what to do.
+
+   On a phone it drops under the text instead of beside it. Beside it, the
+   badge and the button took their full width first and the title got what was
+   left — forty pixels, one word to a line, running underneath the badge. */
+.list__end {
   flex: none;
-  background: var(--sunken);
-  border-radius: var(--r-control);
-  display: grid;
-  place-items: center;
-  color: var(--ink-faint);
-  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s-2) var(--s-3);
 }
 
-.cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+@media (max-width: 39.99rem) {
+  .list__item:has(> .list__end) {
+    flex-wrap: wrap;
+  }
+
+  .list__item > .list__end {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    /* Under the title, not under the cover. */
+    padding-inline-start: calc(36px + var(--s-3));
+  }
+
+  .list__item > .list__grow:first-child ~ .list__end {
+    padding-inline-start: 0;
+  }
+
+  /* A badge alone needs no row of its own. */
+  .book-list .list__item {
+    flex-wrap: nowrap;
+  }
+
+  .book-list .list__item > .list__end {
+    flex-basis: auto;
+    padding-inline-start: 0;
+  }
 }
 
 .initials {
@@ -571,6 +797,45 @@ main {
   place-items: center;
   font-size: 0.8125rem;
   font-weight: 700;
+}
+
+/* A row or a tile is pressable all over: its title's link is stretched over
+   it, so the cover is clickable without being a second link with no text. */
+.tile__title::after,
+.list__item .list__link.list__title::after,
+.index-card__name::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.tile:has(.tile__title:hover),
+.index-card:has(.index-card__name:hover),
+a.list__item:hover,
+.list__item:has(.list__link.list__title:hover) {
+  background: var(--sunken);
+}
+
+/* The ring goes round the whole target, not just the words in it. */
+.tile__title:focus-visible,
+.list__item .list__link.list__title:focus-visible,
+.index-card__name:focus-visible {
+  outline: 0;
+}
+
+.tile__title:focus-visible::after,
+.list__item .list__link.list__title:focus-visible::after,
+.index-card__name:focus-visible::after {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* Anything that must stay clickable sits above the stretched link. */
+.list__item .btn,
+.list__item form,
+.list__item .list__end a {
+  position: relative;
+  z-index: 1;
 }
 
 /* --------------------------------------------- 5. Forms and buttons */
@@ -608,15 +873,36 @@ legend + .field__hint {
 }
 
 .field__error {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 0.875rem;
   color: var(--red);
-  margin-top: var(--s-1);
+  margin-top: var(--s-2);
+}
+
+.field__error .icon {
+  flex: none;
+}
+
+/* Two short fields that belong together share a row where there is room. */
+.field-pair {
+  display: grid;
+  gap: var(--s-4);
+}
+
+@media (min-width: 40rem) {
+  .field-pair {
+    grid-template-columns: 1fr 1fr;
+    align-items: end;
+  }
 }
 
 /* Every text-like input, listed rather than `input:not(...)` so a new type
    is a deliberate addition. A url field was added and missed this list, and
-   rendered as a browser-default box a third the width of its neighbours. */
+   rendered as a browser-default box a third the width of its neighbours.
+
+   16px, not less: below that iOS zooms the page in when a field is focused. */
 input[type="text"],
 input[type="search"],
 input[type="password"],
@@ -629,13 +915,33 @@ select,
 textarea {
   width: 100%;
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   color: var(--ink);
   background: var(--surface);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line-control);
   border-radius: var(--r-control);
   padding: 9px 11px;
-  min-height: 42px;
+  min-height: 44px;
+}
+
+::placeholder {
+  color: var(--ink-faint);
+  opacity: 1;
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: var(--ink-muted);
+}
+
+/* The ring sits on the edge of a field instead of outside it: fields come in
+   columns, and a ring standing off them overlapped the label above. */
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]):focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline-offset: -1px;
+  border-color: var(--blue);
 }
 
 textarea {
@@ -644,13 +950,58 @@ textarea {
 }
 
 input[aria-invalid="true"],
-select[aria-invalid="true"] {
+select[aria-invalid="true"],
+textarea[aria-invalid="true"] {
   border-color: var(--red);
+  box-shadow: inset 0 0 0 1px var(--red);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+  accent-color: var(--action);
+}
+
+input[type="range"] {
+  accent-color: var(--action);
+}
+
+input[type="file"] {
+  max-width: 100%;
+  font-size: 0.875rem;
+  color: var(--ink-muted);
+}
+
+input[type="file"]::file-selector-button {
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-control);
+  border-radius: var(--r-control);
+  padding: 8px 14px;
+  margin-inline-end: var(--s-3);
+  cursor: pointer;
+}
+
+input[type="file"]::file-selector-button:hover {
+  background: var(--sunken);
 }
 
 fieldset {
+  /* A fieldset's minimum width is its content's unless told otherwise, which
+     pushed the book form off the side of a phone. */
+  min-width: 0;
   border: 1px solid var(--line);
-  padding: var(--s-4) var(--s-5) var(--s-5);
+  padding: var(--s-4);
+}
+
+@media (min-width: 48rem) {
+  fieldset {
+    padding: var(--s-4) var(--s-5) var(--s-5);
+  }
 }
 
 legend {
@@ -673,10 +1024,6 @@ form:not(.search):not(.btn-row) > *:not([type="hidden"]):not([hidden]) + .btn-ro
   margin-top: var(--s-5);
 }
 
-.search {
-  align-items: center;
-}
-
 .btn {
   display: inline-flex;
   align-items: center;
@@ -687,30 +1034,35 @@ form:not(.search):not(.btn-row) > *:not([type="hidden"]):not([hidden]) + .btn-ro
   font-weight: 600;
   line-height: 1.2;
   padding: 10px 16px;
-  min-height: 42px;
-  border: 1px solid var(--blue);
+  min-height: 44px;
+  border: 1px solid var(--action);
   border-radius: var(--r-control);
-  background: var(--blue);
-  color: #fff;
+  background: var(--action);
+  color: var(--on-action);
   text-decoration: none;
   cursor: pointer;
 }
 
 .btn:hover {
-  background: var(--blue-text);
-  border-color: var(--blue-text);
-  color: #fff;
+  background: var(--action-hover);
+  border-color: var(--action-hover);
+  color: var(--on-action);
+}
+
+/* Pressed: it gives, a pixel. */
+.btn:active {
+  transform: translateY(1px);
 }
 
 .btn--ghost {
   background: var(--surface);
-  border-color: var(--line-strong);
+  border-color: var(--line-control);
   color: var(--ink);
 }
 
 .btn--ghost:hover {
   background: var(--sunken);
-  border-color: var(--line-strong);
+  border-color: var(--ink-muted);
   color: var(--ink);
 }
 
@@ -735,7 +1087,7 @@ form:not(.search):not(.btn-row) > *:not([type="hidden"]):not([hidden]) + .btn-ro
 .btn--danger:hover {
   background: var(--red);
   border-color: var(--red);
-  color: #fff;
+  color: var(--on-red);
 }
 
 .btn--small {
@@ -751,27 +1103,32 @@ form:not(.search):not(.btn-row) > *:not([type="hidden"]):not([hidden]) + .btn-ro
   align-items: center;
 }
 
-/* The actions on a table row sit at the far right, against the edge of the
-   table, where the eye already is after reading across. Left where the column
-   happens to start, they floated in the middle of empty space. */
-.cell-actions {
-  text-align: end;
-}
-
-.cell-actions .btn-row {
-  justify-content: flex-end;
-}
-
 /* One search field, capped. A full-bleed search box on a wide screen is the
    specific thing that made the borrower page look wrong. */
 .search {
   display: flex;
+  align-items: center;
   gap: var(--s-2);
   max-width: 34rem;
 }
 
 .search--wide {
   max-width: 48rem;
+}
+
+/* The one search box a page is built round. */
+.search--lead {
+  max-width: 44rem;
+}
+
+.search--lead input[type="search"],
+.search--lead .btn {
+  min-height: 52px;
+}
+
+.search--lead input[type="search"] {
+  font-size: 1.0625rem;
+  padding-inline: var(--s-4);
 }
 
 .search input {
@@ -781,6 +1138,117 @@ form:not(.search):not(.btn-row) > *:not([type="hidden"]):not([hidden]) + .btn-ro
 
 .search .btn {
   flex: none;
+}
+
+/* On a phone the word beside the magnifier cost the search field a third of
+   its width — "Τίτλος, συγγραφέας, IS" was as much of the placeholder as fit.
+   The icon carries it alone at that size; the button keeps its name for a
+   screen reader. */
+@media (max-width: 30rem) {
+  .search .btn__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+
+/* Two or more states of the same thing, exactly one of them on. Joined, so
+   that they read as one control and not as several buttons. */
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+}
+
+.segmented__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 7px 13px;
+  margin-inline-start: -1px;
+  border: 1px solid var(--line-control);
+  background: var(--surface);
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.segmented__item:first-child {
+  margin-inline-start: 0;
+  border-start-start-radius: var(--r-control);
+  border-end-start-radius: var(--r-control);
+}
+
+.segmented__item:last-child {
+  border-start-end-radius: var(--r-control);
+  border-end-end-radius: var(--r-control);
+}
+
+.segmented__item:hover {
+  background: var(--sunken);
+  color: var(--ink);
+}
+
+.segmented__item[aria-current] {
+  position: relative;
+  background: var(--action);
+  border-color: var(--action);
+  color: var(--on-action);
+}
+
+.segmented__item:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+/* Four of them across a phone, on one line. */
+@media (max-width: 39.99rem) {
+  nav.segmented {
+    display: flex;
+    flex-wrap: nowrap;
+  }
+
+  nav.segmented > .segmented__item {
+    flex: auto;
+    justify-content: center;
+    min-height: 44px;
+    padding-inline: var(--s-1);
+    font-size: 0.8125rem;
+    text-align: center;
+  }
+}
+
+/* A checkbox or radio inside a button-shaped label. */
+.choice:has(input:checked) {
+  background: var(--blue-pale);
+  border-color: var(--blue-text);
+  color: var(--blue-ink);
+}
+
+.choice:has(input:focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.choice input:focus-visible {
+  outline: 0;
+}
+
+/* A day count needs four characters, not a whole row.
+
+   Written as `input.input--narrow` rather than `.input--narrow`: the rule
+   that gives every text-like field `width: 100%` is an attribute selector
+   (`input[type="number"]`), which out-specifies a bare class, so the plain
+   version lost and the box filled the panel with the unit wrapping below it. */
+input.input--narrow {
+  width: 6rem;
 }
 
 /* ------------------------------------- 6. Pills, flashes and states */
@@ -808,12 +1276,29 @@ form:not(.search):not(.btn-row) > *:not([type="hidden"]):not([hidden]) + .btn-ro
 
 .flash {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--s-2);
-  align-items: flex-start;
+  align-items: center;
   padding: var(--s-3) var(--s-4);
   border: 1px solid var(--line);
+  /* The edge says what kind it is for anyone who cannot tell the tints apart;
+     the icon and the wording say it again. */
+  border-inline-start-width: 4px;
   background: var(--surface);
   font-size: 0.9375rem;
+}
+
+.flash > span {
+  flex: 1;
+  min-width: 12rem;
+}
+
+.flash > .icon {
+  flex: none;
+}
+
+.flash a {
+  color: inherit;
 }
 
 .flash--success {
@@ -837,7 +1322,7 @@ form:not(.search):not(.btn-row) > *:not([type="hidden"]):not([hidden]) + .btn-ro
 .state {
   background: var(--surface);
   border: 1px solid var(--line);
-  padding: var(--s-6) var(--s-5);
+  padding: var(--s-7) var(--s-5);
   text-align: center;
   color: var(--ink-muted);
 }
@@ -847,14 +1332,131 @@ form:not(.search):not(.btn-row) > *:not([type="hidden"]):not([hidden]) + .btn-ro
   margin-bottom: var(--s-2);
 }
 
-/* ------------------------------------------- 6b. Catalogue and filters */
+/* ------------------------------------------------------------- 7. Books */
 
-/* The list is the default view. The grid is worth switching to once the shelf
-   has cover images; until then a grid is a wall of grey placeholders and a row
-   of words says more. */
+.cover {
+  width: 36px;
+  height: 50px;
+  flex: none;
+  background-color: var(--sunken);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.cover img,
+.tile__cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cover--large {
+  display: block;
+  width: 100%;
+  max-width: 17rem;
+  height: auto;
+  aspect-ratio: 2 / 3;
+}
+
+.tile__cover {
+  display: block;
+  aspect-ratio: 2 / 3;
+  background-color: var(--sunken);
+  overflow: hidden;
+}
+
+/*
+  A title with no cover image, bound in cloth. After the two frames above, so
+  that its colour is what shows through and not theirs.
+
+  The way a school library really keeps a book whose jacket has gone: plain
+  cloth, a paper label, the title in the letter schoolbooks are set in. Six
+  colours, chosen by the book's id, so a title keeps its colour everywhere.
+
+  The first gradient is the hinge down the spine side; the two after it are
+  the weave. Everything on the label is sized in container units, so the same
+  markup serves the grid and the title's own page.
+*/
+.cloth {
+  --cloth: var(--cloth-1);
+
+  container-type: inline-size;
+  position: relative;
+  display: block;
+  background:
+    linear-gradient(
+      90deg,
+      rgb(0 0 0 / 24%) 0 4%,
+      rgb(255 255 255 / 9%) 4% 5.5%,
+      rgb(0 0 0 / 16%) 5.5% 7.5%,
+      transparent 7.5%
+    ),
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 5%) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 7%) 0 1px, transparent 1px 3px),
+    var(--cloth);
+}
+
+.cloth--2 { --cloth: var(--cloth-2); }
+.cloth--3 { --cloth: var(--cloth-3); }
+.cloth--4 { --cloth: var(--cloth-4); }
+.cloth--5 { --cloth: var(--cloth-5); }
+.cloth--6 { --cloth: var(--cloth-6); }
+
+.cloth__label {
+  position: absolute;
+  inset: 13% 10% auto 17%;
+  min-height: 42%;
+  max-height: 74%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4cqi;
+  padding: 7cqi 5cqi;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--paper-ink);
+  text-align: center;
+  /* The double rule printed round a library label. */
+  box-shadow:
+    inset 0 0 0 1.5cqi var(--paper),
+    inset 0 0 0 calc(1.5cqi + 1px) rgb(0 0 0 / 45%);
+}
+
+.cloth__title {
+  font-family: var(--font-title);
+  font-size: clamp(0.8125rem, 10.5cqi, 1.75rem);
+  line-height: 1.15;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+  overflow: hidden;
+}
+
+.cloth__author {
+  font-size: clamp(0.625rem, 5.6cqi, 0.9375rem);
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+/* At 36px there is no room for words: the label alone, blank. */
+.cloth--row::before {
+  content: "";
+  position: absolute;
+  inset: 18% 14% 50% 24%;
+  background: var(--paper);
+}
+
 .book-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(9.25rem, 1fr));
   gap: var(--s-4);
   list-style: none;
   padding: 0;
@@ -868,105 +1470,250 @@ form:not(.search):not(.btn-row) > *:not([type="hidden"]):not([hidden]) + .btn-ro
   position: relative;
 }
 
-/* The title's link is stretched over the whole tile, so the cover is
-   clickable without being a second link with no text in it. */
-.tile__title::after,
-.list__item .list__title::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-}
-
-.tile:hover,
-.list__item:has(.list__title:hover) {
-  background: var(--sunken);
-}
-
-/* Anything that must stay clickable sits above the stretched link. */
-.tile .pill,
-.list__item .btn,
-.list__item .pill,
-.list__item form,
-.list__item > a:not(.list__title) {
-  position: relative;
-  z-index: 1;
-}
-
-.tile__cover {
-  aspect-ratio: 2 / 3;
-  background: var(--sunken);
-  display: grid;
-  place-items: center;
-  color: var(--ink-faint);
-  overflow: hidden;
-}
-
-.tile__cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 .tile__body {
+  flex: 1;
   padding: var(--s-3);
-  display: grid;
-  gap: var(--s-2);
-  justify-items: start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-1);
+}
+
+/* Along the bottom edge whatever the title's length, so a row of tiles can be
+   scanned for what is in. */
+.tile__body > .pill {
+  margin-top: auto;
 }
 
 .tile__title {
   font-size: 0.9375rem;
   font-weight: 650;
-  line-height: 1.25;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .tile__author {
   font-size: 0.8125rem;
   color: var(--ink-muted);
-}
-
-.cover--large {
-  width: 100%;
-  max-width: 15rem;
-  height: auto;
-  aspect-ratio: 2 / 3;
-  border-radius: 0;
-  border: 1px solid var(--line);
+  padding-bottom: var(--s-2);
 }
 
 .book-detail {
   display: grid;
-  gap: var(--s-6);
-  align-items: start;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  grid-template-areas:
+    "cover head"
+    "body body";
+  gap: var(--s-5) var(--s-4);
+}
+
+.book-detail__cover {
+  grid-area: cover;
+}
+
+.book-detail__head {
+  grid-area: head;
+  align-self: center;
+}
+
+.book-detail__body {
+  grid-area: body;
+  min-width: 0;
 }
 
 @media (min-width: 48rem) {
   .book-detail {
-    grid-template-columns: 15rem 1fr;
+    grid-template-columns: 17rem minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "cover head"
+      "cover body";
+    gap: var(--s-5) var(--s-7);
   }
+
+  .book-detail__head {
+    align-self: start;
+  }
+}
+
+.book-detail__subtitle {
+  margin-top: var(--s-2);
+  font-size: 1.125rem;
+  color: var(--ink-muted);
+}
+
+.book-detail__by {
+  margin-top: var(--s-3);
+  font-size: 1.0625rem;
+}
+
+/* The answer to "is it in, and where". */
+.shelf-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3) var(--s-5);
+  max-width: var(--prose);
+}
+
+.panel.shelf-answer > * + * {
+  margin-top: 0;
+}
+
+.shelf-answer__status,
+.shelf-answer__where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.shelf-answer__status.is-in > .icon,
+.shelf-answer__status.is-in > strong {
+  color: var(--blue-ink);
+}
+
+.shelf-answer__status.is-out > .icon,
+.shelf-answer__status.is-out > strong {
+  color: var(--orange-ink);
+}
+
+/* A shelf mark, drawn as the label on the end of the shelf. */
+.shelf-mark {
+  border: 1px solid var(--line-control);
+  background: var(--surface);
+  padding: 3px 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.prose {
+  max-width: var(--prose);
 }
 
 .meta {
   display: grid;
-  gap: var(--s-3) var(--s-5);
+  gap: var(--s-1) var(--s-5);
+}
+
+.meta dt {
+  font-size: 0.9375rem;
+  color: var(--ink-muted);
+}
+
+.meta dd {
+  overflow-wrap: anywhere;
 }
 
 @media (min-width: 30rem) {
   .meta {
     grid-template-columns: max-content 1fr;
+    gap: var(--s-3) var(--s-6);
   }
 }
 
-.meta dt {
-  font-weight: 600;
-  font-size: 0.9375rem;
-  color: var(--ink-muted);
+@media (max-width: 29.99rem) {
+  .meta dd + dt {
+    margin-top: var(--s-3);
+  }
 }
 
-.filter-grid {
+/* ---------------------------------------------------------- 8. Browsing */
+
+.browse {
+  display: grid;
+  gap: var(--s-5);
+  align-items: start;
+}
+
+/* min-width: 0, or a grid column refuses to be narrower than its content and
+   a long author name pushes the books off the side. */
+.browse > * {
+  min-width: 0;
+}
+
+@media (min-width: 64rem) {
+  .browse {
+    grid-template-columns: 17rem minmax(0, 1fr);
+    gap: var(--s-6);
+  }
+}
+
+/* While new results are on their way the old ones fade a little, but only if
+   it takes long enough to notice. */
+[data-live-results] {
+  transition: opacity 120ms linear;
+}
+
+[data-live-results][aria-busy="true"] {
+  opacity: 0.55;
+  transition-delay: 180ms;
+}
+
+.results__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  padding-top: var(--s-4);
+}
+
+.pager__pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+.pager__pages .btn {
+  min-width: 36px;
+  padding-inline: var(--s-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.pager__where {
+  display: none;
+}
+
+@media (max-width: 39.99rem) {
+  .pager {
+    justify-content: space-between;
+  }
+
+  .pager__pages {
+    display: none;
+  }
+
+  .pager__where {
+    display: block;
+    margin-inline: auto;
+  }
+
+  .pager .btn {
+    min-height: 44px;
+  }
+}
+
+.active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
+
+.filters__body {
   display: grid;
   gap: var(--s-4);
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
 }
 
 .filter {
@@ -978,44 +1725,52 @@ form:not(.search):not(.btn-row) > *:not([type="hidden"]):not([hidden]) + .btn-ro
   padding: 0;
 }
 
+.filter > * + * {
+  margin-top: 0;
+}
+
+.filter > .mt-2 {
+  margin-top: var(--s-2);
+}
+
 /* A bordered, scrolling group so its extent is obvious — a bare run of
    checkboxes does not manage that. */
 .filter__options {
   border: 1px solid var(--line-strong);
   border-radius: var(--r-control);
   background: var(--surface);
-  max-height: 11rem;
+  max-height: 12.5rem;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: var(--s-2);
+  padding: var(--s-1);
   display: grid;
   /* minmax(0, 1fr), not 1fr: a grid item's minimum is its content, so a long
      author name made the whole list scroll sideways. */
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--s-1);
-  margin-top: var(--s-2);
 }
 
 .filter__option {
   display: flex;
   align-items: center;
   gap: var(--s-2);
-  padding: var(--s-2);
+  min-height: 36px;
+  padding: var(--s-1) var(--s-2);
   border-radius: var(--r-control);
   font-size: 0.9375rem;
   cursor: pointer;
+}
+
+/* On its own rather than in a bordered group, so it lines up with the edge. */
+.filter__option--lone {
+  padding-inline: 0;
 }
 
 .filter__option:hover {
   background: var(--sunken);
 }
 
-.filter__option input {
-  width: 1rem;
-  height: 1rem;
-  min-height: 0;
-  flex: none;
-  accent-color: var(--blue);
+.filter__option:has(input:checked) {
+  font-weight: 600;
 }
 
 .filter__name {
@@ -1030,14 +1785,213 @@ form:not(.search):not(.btn-row) > *:not([type="hidden"]):not([hidden]) + .btn-ro
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s-3);
-  padding-top: var(--s-4);
-  border-top: 1px solid var(--line);
+  gap: var(--s-2);
 }
 
-/* ------------------------------------------------------------ 7. Tables */
+.filter-actions > .btn {
+  flex: 1;
+}
+
+.filter-actions > :empty {
+  display: none;
+}
+
+/* Below the width where they stand beside the books, the filters fold behind
+   a heading: open, they ran a screen and a half before the first book. The
+   summary only exists there — on a wide screen the panel has room, and hiding
+   it would be a click for nothing. */
+.filters__summary {
+  display: none;
+}
+
+@media (max-width: 63.999rem) {
+  .browse__filters > .panel {
+    padding: 0;
+  }
+
+  .filters__summary {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    /* Comfortable to hit with a thumb. */
+    min-height: 48px;
+    padding-inline: var(--s-4);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .filters__summary::-webkit-details-marker {
+    display: none;
+  }
+
+  /* The caret, drawn rather than relying on the browser's marker, which
+     cannot be positioned at the end of the row. */
+  .filters__summary::after {
+    content: "";
+    margin-inline-start: auto;
+    width: 9px;
+    height: 9px;
+    border-right: 2px solid var(--ink-faint);
+    border-bottom: 2px solid var(--ink-faint);
+    transform: rotate(45deg) translate(-2px, -2px);
+  }
+
+  .filters[open] > .filters__summary::after {
+    transform: rotate(-135deg) translate(-2px, -2px);
+  }
+
+  .filters__body {
+    padding: var(--s-2) var(--s-4) var(--s-4);
+  }
+
+  /* Big enough to hit. */
+  .filter__option {
+    min-height: 44px;
+    font-size: 1rem;
+  }
+
+  .filter__option input {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}
+
+@media (max-width: 47.999rem) {
+  /* A list that scrolls inside a page that also scrolls is hard to use with
+     a thumb — the wrong one moves. Tall enough here to show that there is
+     more, and no taller. */
+  .filter__options {
+    max-height: 16rem;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (min-width: 48rem) and (max-width: 63.999rem) {
+  .filters__body {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .filter-actions {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Notices. One quiet strip above the books, side by side where they fit, so
+   that two of them cost one row and not two. */
+.announce {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--orange);
+  padding: var(--s-4);
+}
+
+.announce__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--s-3) var(--s-5);
+  list-style: none;
+  padding: 0;
+  margin-top: var(--s-2);
+}
+
+.announce__title {
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.announce__body {
+  margin-top: 2px;
+  font-size: 0.875rem;
+  color: var(--ink-muted);
+}
+
+/* Subjects and authors: a page of names. */
+.index-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--s-3);
+  list-style: none;
+  padding: 0;
+}
+
+.index-grid--wide {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+}
+
+.index-card {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: var(--s-3) var(--s-4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.index-card__name {
+  font-weight: 650;
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.index-card__name:hover {
+  color: var(--blue-text);
+  text-decoration: underline;
+}
+
+.index-card__text {
+  margin-top: var(--s-1);
+  font-size: 0.875rem;
+  color: var(--ink-muted);
+}
+
+.letters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+}
+
+.letters__link {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  min-height: 36px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.letters__link:hover {
+  background: var(--sunken);
+}
+
+.letters__heading {
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 1.625rem;
+  margin-bottom: var(--s-3);
+}
+
+.crumbs {
+  color: var(--ink-muted);
+}
+
+.crumbs .icon {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-inline-end: 2px;
+}
+
+/* ------------------------------------------------------------ 9. Tables */
 
 .table-wrap {
+  /* Positioned, so that the visually-hidden headings inside it are clipped by
+     it. Unpositioned they were laid out against the page instead, and on a
+     phone the whole page scrolled sideways to reach text nobody can see. */
+  position: relative;
   overflow-x: auto;
   border: 1px solid var(--line);
   background: var(--surface);
@@ -1077,7 +2031,98 @@ tbody tr:last-child td {
   border-bottom: 0;
 }
 
-/* --------------------------------------------------------- 8. Utilities */
+/* The actions on a table row sit at the far right, against the edge of the
+   table, where the eye already is after reading across. Left where the column
+   happens to start, they floated in the middle of empty space. */
+.cell-actions {
+  text-align: end;
+}
+
+.cell-actions .btn-row {
+  justify-content: flex-end;
+}
+
+/*
+  On a phone each row becomes a card.
+
+  Scrolled sideways instead, the loan list showed a title and a name, and the
+  due date and the Return button — the two things anyone opens it for — were
+  off the edge with nothing to say so. data-label repeats the column heading
+  beside the value. The tables carry explicit ARIA roles, because `display:
+  block` would otherwise stop a screen reader seeing a table at all.
+*/
+@media (max-width: 47.99rem) {
+  .table--cards,
+  .table--cards tbody,
+  .table--cards tr,
+  .table--cards td {
+    display: block;
+  }
+
+  .table--cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table--cards caption {
+    display: block;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .table--cards tr {
+    padding: var(--s-3) var(--s-4) var(--s-4);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .table--cards tr:last-child {
+    border-bottom: 0;
+  }
+
+  .table--cards td {
+    display: grid;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    align-items: center;
+    gap: var(--s-3);
+    padding: var(--s-1) 0;
+    border: 0;
+    text-align: start;
+  }
+
+  .table--cards td::before {
+    content: attr(data-label);
+    font-size: 0.8125rem;
+    color: var(--ink-muted);
+  }
+
+  /* What the row is about needs no label, and a row of buttons none either. */
+  .table--cards td.cell-title,
+  .table--cards td.cell-actions {
+    display: block;
+  }
+
+  .table--cards td.cell-title::before,
+  .table--cards td.cell-actions::before,
+  .table--cards td:empty {
+    display: none;
+  }
+
+  .table--cards td.cell-actions {
+    padding-top: var(--s-3);
+  }
+
+  .table--cards .cell-actions .btn-row {
+    justify-content: flex-start;
+  }
+
+  .table--cards .cell-actions .btn {
+    min-height: 44px;
+  }
+}
+
+/* -------------------------------------------------------- 10. Utilities */
 
 /* Spacing and layout utilities.
 
@@ -1096,8 +2141,7 @@ tbody tr:last-child td {
   color: inherit;
 }
 
-.plain:hover .list__title,
-.plain:hover .tile__title {
+a.plain:hover .list__title {
   color: var(--blue-text);
 }
 
@@ -1117,6 +2161,11 @@ tbody tr:last-child td {
   max-width: 34rem;
 }
 
+/* A form someone works down, rather than one that crosses a wide screen. */
+.form-column {
+  max-width: 46rem;
+}
+
 .confirm {
   max-width: 44rem;
 }
@@ -1126,7 +2175,9 @@ tbody tr:last-child td {
 }
 
 .centre-row {
-  justify-content: center;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
 }
 
 .full {
@@ -1141,26 +2192,12 @@ tbody tr:last-child td {
   gap: var(--s-2);
 }
 
-/* A marker rather than a style: the list view is the default and takes its
-   look from .list, but the class names which view is showing — tests and a
-   future stylesheet both need to be able to say so. */
-.book-list {
-  display: block;
-}
-
 .no-wrap-row {
   flex-wrap: nowrap;
 }
 
 .flush-top {
   border-top: 0;
-}
-
-/* A checkbox or radio sitting inside a button-shaped label. */
-.choice input {
-  width: auto;
-  min-height: 0;
-  margin-inline-end: var(--s-2);
 }
 
 /* A definition list drawn as a bordered two-column table. */
@@ -1199,16 +2236,50 @@ tbody tr:last-child td {
   border-bottom: 0;
 }
 
-/* The sign-out control is a submit, drawn as the link beside it. */
-.bar__out--button {
-  background: none;
-  border: 0;
-  font: inherit;
-  cursor: pointer;
+/* The desk's figures: a line of numbers, each a way to the list behind it. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  /* Room for the borders, which overlap by one pixel to the right and down. */
+  padding: 0 1px 1px 0;
+  list-style: none;
 }
 
-.bar__who form {
+.figures__item {
+  position: relative;
   display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 2px;
+  height: calc(100% + 1px);
+  margin: 0 -1px -1px 0;
+  padding: var(--s-3) var(--s-4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+a.figures__item:hover {
+  background: var(--sunken);
+  color: var(--ink);
+}
+
+.figures__item:focus-visible {
+  outline-offset: -2px;
+}
+
+.figures__number {
+  font-size: 1.5rem;
+  line-height: 1.2;
+  font-weight: 650;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.figures__item--late .figures__number {
+  color: var(--orange-ink);
 }
 
 .icon-centre {
@@ -1217,22 +2288,13 @@ tbody tr:last-child td {
   color: var(--ink-faint);
 }
 
-.list--plain {
-  list-style: none;
-  padding: 0;
-}
-
-.announce__body {
-  color: var(--ink-muted);
-}
-
 .visually-hidden {
   position: absolute;
   width: 1px;
   height: 1px;
   padding: 0;
   overflow: hidden;
-  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
 }
@@ -1269,9 +2331,9 @@ tbody tr:last-child td {
   margin-inline-start: auto;
 }
 
-/* ------------------------------------------------------------------ cropper
+/* --------------------- 11. Cropper, suggestions, password reveal */
 
-   Framing a cover before it uploads. The canvas is the frame: what it shows
+/* Framing a cover before it uploads. The canvas is the frame: what it shows
    is what gets stored, so it is drawn at the proportions of a cover rather
    than of the photo that went into it. */
 .cover-current {
@@ -1334,9 +2396,9 @@ tbody tr:last-child td {
   padding: 0;
   list-style: none;
   background: var(--surface);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line-control);
   border-radius: var(--r-control);
-  box-shadow: 0 6px 16px rgb(0 0 0 / 12%);
+  box-shadow: var(--shadow-pop);
   /* About eight rows, then scroll — a long class list should not cover the
      rest of the form. */
   max-height: 17rem;
@@ -1350,8 +2412,8 @@ tbody tr:last-child td {
 
 .suggest__option.is-active,
 .suggest__option:hover {
-  background: var(--blue);
-  color: #fff;
+  background: var(--action);
+  color: var(--on-action);
 }
 
 /* ------------------------------------------------------- password reveal
@@ -1378,150 +2440,7 @@ tbody tr:last-child td {
   padding-inline: var(--s-3);
 }
 
-/* ------------------------------------------------------------- home split
-
-   Filters and announcements, side by side. They are read at the same moment
-   rather than one after the other, and stacking them pushed the books
-   themselves below the fold. The filters take the room because they hold
-   five controls; the announcements are a column of short notices. */
-.home-split {
-  display: grid;
-  gap: var(--s-5);
-  align-items: start;
-}
-
-@media (min-width: 64rem) {
-  .home-split {
-    grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
-  }
-}
-
-/* --------------------------------------------------------- announcements */
-
-.announce__item {
-  display: flex;
-  gap: var(--s-3);
-  /* Centred against the title line rather than the whole notice: aligned to
-     the top it floated beside nothing when a notice ran to several lines. */
-  align-items: center;
-}
-
-.announce__mark {
-  flex: none;
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border-radius: var(--r-control);
-  background: var(--orange-pale);
-  color: var(--orange-ink);
-}
-
-.announce__title {
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.announce__item + .announce__item {
-  padding-top: var(--s-3);
-  border-top: 1px solid var(--line);
-}
-
-/* ------------------------------------------------- filters on a phone
-
-   The filters ran a screen and a half deep before the first book appeared,
-   so below 48rem they fold behind a heading. The summary only exists at
-   that width: on a wide screen the panel has room and hiding it would be
-   a click for nothing. */
-.filters__summary {
-  display: none;
-}
-
-@media (max-width: 47.999rem) {
-  .filters__summary {
-    display: flex;
-    align-items: center;
-    gap: var(--s-2);
-    /* Comfortable to hit with a thumb. */
-    min-height: 44px;
-    font-weight: 600;
-    cursor: pointer;
-    list-style: none;
-  }
-
-  .filters__summary::-webkit-details-marker {
-    display: none;
-  }
-
-  /* The caret, drawn rather than relying on the browser's marker, which
-     cannot be positioned at the end of the row. */
-  .filters__summary::after {
-    content: "";
-    margin-inline-start: auto;
-    width: 9px;
-    height: 9px;
-    border-right: 2px solid var(--ink-faint);
-    border-bottom: 2px solid var(--ink-faint);
-    transform: rotate(45deg) translate(-2px, -2px);
-  }
-
-  .filters[open] > .filters__summary::after {
-    transform: rotate(-135deg) translate(-2px, -2px);
-  }
-
-  .filters[open] > .filters__summary {
-    margin-bottom: var(--s-4);
-  }
-
-  /* One column: two 12rem columns side by side left each label clipped. */
-  .filter-grid {
-    grid-template-columns: 1fr;
-  }
-
-  /* A list that scrolls inside a page that also scrolls is hard to use with
-     a thumb — the wrong one moves. Inside a fold there is room to show the
-     whole list instead. */
-  .filter__options {
-    max-height: none;
-    overflow-y: visible;
-  }
-
-  /* Big enough to hit, and 16px so iOS does not zoom the page on focus. */
-  .filter__option {
-    min-height: 44px;
-    font-size: 1rem;
-  }
-
-  .filter__option input {
-    width: 1.25rem;
-    height: 1.25rem;
-  }
-
-  input,
-  select,
-  textarea {
-    font-size: 1rem;
-  }
-}
-
-/* On a phone the word beside the magnifier cost the search field a third of
-   its width — "Τίτλος, συγγραφέας, IS" was as much of the placeholder as fit.
-   The icon carries it alone at that size; the button keeps its name for a
-   screen reader. */
-@media (max-width: 30rem) {
-  .search .btn__label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-    border: 0;
-  }
-}
-
-/* ------------------------------------------------------ 9. First-run setup */
+/* ----------------------------------------------------- 12. First-run setup */
 
 /*
   The setup panel is narrower than a normal page and centred, because each
@@ -1651,6 +2570,23 @@ tbody tr:last-child td {
   font-size: 0.9375rem;
 }
 
+/* A filter in force, pressed to take it off. */
+.chip--link {
+  min-height: 32px;
+  padding-inline: var(--s-3);
+  background: var(--blue-pale);
+  border-color: transparent;
+  color: var(--blue-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.chip--link:hover {
+  border-color: var(--blue-text);
+  color: var(--blue-ink);
+}
+
 .chip__x {
   display: grid;
   place-items: center;
@@ -1658,7 +2594,7 @@ tbody tr:last-child td {
   height: 24px;
   border: 0;
   background: none;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   cursor: pointer;
   padding: 0;
 }
@@ -1678,12 +2614,133 @@ tbody tr:last-child td {
   flex: none;
 }
 
-/* A day count needs four characters, not a whole row.
+/* --------------------------------- 13. Forced colours, print, motion */
 
-   Written as `input.input--narrow` rather than `.input--narrow`: the rule
-   that gives every text-like field `width: 100%` is an attribute selector
-   (`input[type="number"]`), which out-specifies a bare class, so the plain
-   version lost and the box filled the panel with the unit wrapping below it. */
-input.input--narrow {
-  width: 6rem;
+/* High-contrast modes replace every background with the system's own. What was
+   said by a fill alone has to be said by an edge. */
+@media (forced-colors: active) {
+  .cloth,
+  .pill,
+  .chip,
+  .initials,
+  .bar__avatar {
+    border: 1px solid CanvasText;
+  }
+
+  .segmented__item[aria-current],
+  .choice:has(input:checked) {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+
+  .bar__link[aria-current="page"]::after,
+  .setup__progress > span.is-done {
+    background: Highlight;
+  }
+
+  .tabbar__item[aria-current="page"] {
+    border-top-color: Highlight;
+  }
+
+  .suggest__option.is-active {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}
+
+/* A printed page is usually the overdue list, taken round the classrooms. */
+@media print {
+  .bar,
+  .tabbar,
+  .foot,
+  .skip-link,
+  .search,
+  .segmented,
+  .pager,
+  .browse__filters,
+  .btn,
+  .cell-actions,
+  form.panel,
+  .no-print {
+    display: none !important;
+  }
+
+  body,
+  .panel,
+  .list,
+  .table-wrap,
+  .tile {
+    background: #fff;
+    color: #000;
+  }
+
+  main {
+    padding: 0;
+  }
+
+  .browse {
+    display: block;
+  }
+
+  tr,
+  .list__item,
+  .tile {
+    break-inside: avoid;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  .cloth {
+    print-color-adjust: exact;
+  }
+}
+
+/*
+  The one piece of motion that crosses a page: the cover you press in the
+  catalogue is the cover that arrives on the title's own page. app.js names the
+  two; browsers without view transitions simply load the page.
+
+  The rest of the page does not take part. A fade on every navigation is
+  charming twice and then it is a delay.
+*/
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-group(root),
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+
+  /* While one runs, its picture of the page lies over the page and takes the
+     clicks. Nobody should have to press twice because a cover was moving. */
+  ::view-transition {
+    pointer-events: none;
+  }
+
+  ::view-transition-group(cover) {
+    animation-duration: 240ms;
+    animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .cover--large {
+    view-transition-name: cover;
+  }
+}
+
+/* Someone who asked their system for less movement gets the same information
+   without it. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

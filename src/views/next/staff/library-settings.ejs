@@ -13,17 +13,17 @@
     <p class="muted mt-2"><%= t('staff.library.lead') %></p>
   </div>
 
-  <form class="panel" method="post" action="/staff/settings/library"
+  <form class="panel form-column" method="post" action="/staff/settings/library"
         enctype="multipart/form-data">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
     <div>
       <label class="field__label" for="library-name"><%= t('setup.library.nameLabel') %></label>
-      <span class="field__hint"><%= t('staff.library.nameHint') %></span>
+      <span class="field__hint" id="library-name-hint"><%= t('staff.library.nameHint') %></span>
       <input type="text" id="library-name" name="library_name" required maxlength="120"
              value="<%= values.name %>"
-             <% if (errors.library_name) { %>aria-invalid="true"<% } %>>
-      <%- include('../partials/field-error', { code: errors.library_name, t: t, hasT: hasT }) %>
+             <%- fieldState('library-name', { error: errors.library_name, hint: true }) %>>
+      <%- include('../partials/field-error', { id: 'library-name', code: errors.library_name, t: t, hasT: hasT }) %>
     </div>
 
     <div class="setup__icon setup__icon--inline cropper" data-cropper
@@ -67,14 +67,14 @@
 
     <div>
       <label class="field__label" for="loan-days"><%= t('setup.catalogue.loanLabel') %></label>
-      <span class="field__hint"><%= t('staff.library.loanHint') %></span>
+      <span class="field__hint" id="loan-days-hint"><%= t('staff.library.loanHint') %></span>
       <div class="centre-row">
         <input type="number" id="loan-days" name="loan_days" min="1" max="365"
                class="input--narrow" value="<%= values.loanDays %>"
-               <% if (errors.loan_days) { %>aria-invalid="true"<% } %>>
+               <%- fieldState('loan-days', { error: errors.loan_days, hint: true }) %>>
         <span class="muted"><%= t('setup.catalogue.days') %></span>
       </div>
-      <%- include('../partials/field-error', { code: errors.loan_days, t: t, hasT: hasT }) %>
+      <%- include('../partials/field-error', { id: 'loan-days', code: errors.loan_days, t: t, hasT: hasT }) %>
     </div>
 
     <div class="btn-row">
@@ -85,7 +85,7 @@
   <%# Its own form, because removing the icon is not part of saving the rest
       and should not need the name to be valid first. -%>
   <% if (brandIcon) { %>
-    <form class="panel" method="post" action="/staff/settings/library/icon/remove">
+    <form class="panel form-column" method="post" action="/staff/settings/library/icon/remove">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="panel__head">
         <div>

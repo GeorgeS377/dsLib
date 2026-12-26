@@ -1,6 +1,6 @@
 <%# Deleting a title. A title with loan history cannot go: the history has to
     keep pointing at something real, so archiving is offered instead. -%>
-<div class="panel confirm centre">
+<div class="panel confirm">
   <h1><%= t('staff.books.deleteConfirm', { title: book.title }) %></h1>
 
   <% if (deletability.deletable) { %>

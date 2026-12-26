@@ -1,0 +1,52 @@
+<%#
+  A title's cover, or the book itself when there is no picture of one.
+
+  Most titles in a school library have no cover image, and a grid of grey
+  boxes made the catalogue look empty when it was not. So a title without one
+  is drawn the way a school library really keeps a worn-out book: rebound in
+  plain cloth with a paper label on the front.
+
+  Hidden from assistive technology at the two small sizes: the title and
+  author on the label are printed again right beside it as real text and a
+  real link. The large one on a book's own page stands alone, so it is named.
+
+  Expects: book ({ id, title, authors, cover_path, cover_thumb_path }) and
+  size — 'tile', 'row' or 'large'.
+-%>
+<%
+  const authorLine = Array.isArray(book.authors)
+    ? book.authors.map(function (author) { return author.name; }).join(', ')
+    : book.authors;
+-%>
+<% if (book.cover_path) { %>
+  <% if (size === 'row') { %>
+    <span class="cover" aria-hidden="true">
+      <img src="/covers/<%= book.cover_thumb_path || book.cover_path %>" alt=""
+           width="36" height="50" loading="lazy" decoding="async">
+    </span>
+  <% } else if (size === 'large') { %>
+    <span class="cover cover--large">
+      <img src="/covers/<%= book.cover_path %>" alt="<%= t('book.coverAlt', { title: book.title }) %>"
+           width="300" height="450" fetchpriority="high">
+    </span>
+  <% } else { %>
+    <span class="tile__cover" aria-hidden="true">
+      <%# The thumbnail is 240px wide and the stored cover 600: the browser
+          takes the small one unless the screen is dense enough to need more. -%>
+      <img src="/covers/<%= book.cover_thumb_path || book.cover_path %>" alt=""
+           <% if (book.cover_thumb_path) { %>srcset="/covers/<%= book.cover_thumb_path %> 240w, /covers/<%= book.cover_path %> 600w"
+           sizes="(min-width: 48rem) 11rem, 45vw"<% } %>
+           width="240" height="360" loading="lazy" decoding="async">
+    </span>
+  <% } %>
+<% } else if (size === 'row') { %>
+  <span class="cover cloth cloth--<%= clothFor(book.id) %> cloth--row" aria-hidden="true"></span>
+<% } else { %>
+  <span class="<%= size === 'large' ? 'cover cover--large' : 'tile__cover' %> cloth cloth--<%= clothFor(book.id) %>"
+        <% if (size === 'large') { %>role="img" aria-label="<%= t('book.noCover') %>"<% } else { %>aria-hidden="true"<% } %>>
+    <span class="cloth__label" <% if (size === 'large') { %>aria-hidden="true"<% } %>>
+      <span class="cloth__title"><%= book.title %></span>
+      <% if (authorLine) { %><span class="cloth__author"><%= authorLine %></span><% } %>
+    </span>
+  </span>
+<% } %>

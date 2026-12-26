@@ -70,7 +70,7 @@ export function updateCopies(db, edits) {
 
 export function getCopyById(db, id) {
   return db.get(
-    `SELECT c.*, b.title AS book_title, b.id AS book_id,
+    `SELECT c.*, b.title AS book_title, b.id AS book_id, b.cover_path, b.cover_thumb_path,
             CASE WHEN ${AVAILABLE_COPY} THEN 1 ELSE 0 END AS is_available
        FROM copy c JOIN book b ON b.id = c.book_id
       WHERE c.id = ?`,
@@ -83,7 +83,7 @@ export function getCopyByBarcode(db, barcode) {
   const trimmed = String(barcode ?? '').trim();
   if (!trimmed) return undefined;
   return db.get(
-    `SELECT c.*, b.title AS book_title, b.id AS book_id,
+    `SELECT c.*, b.title AS book_title, b.id AS book_id, b.cover_path, b.cover_thumb_path,
             CASE WHEN ${AVAILABLE_COPY} THEN 1 ELSE 0 END AS is_available
        FROM copy c JOIN book b ON b.id = c.book_id
       WHERE c.barcode = ?`,
@@ -119,6 +119,8 @@ export function findLendableTitles(db, { q, limit = 20, barcodeHints = 5 } = {})
         book_id: copy.book_id,
         book_title: copy.book_title,
         authors: copy.authors,
+        cover_path: copy.cover_path,
+        cover_thumb_path: copy.cover_thumb_path,
         available_ids: [],
         barcodes: [],
         shelves: [],
@@ -162,7 +164,7 @@ export function findLendableCopies(db, { q, limit = 20 } = {}) {
 
   return db.all(
     `SELECT c.id, c.barcode, c.shelf_location, c.status,
-            b.id AS book_id, b.title AS book_title,
+            b.id AS book_id, b.title AS book_title, b.cover_path, b.cover_thumb_path,
             (SELECT group_concat(a.name, ', ' ORDER BY ba.position)
                FROM book_author ba JOIN author a ON a.id = ba.author_id
               WHERE ba.book_id = b.id) AS authors,

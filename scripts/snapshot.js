@@ -82,7 +82,8 @@ for (const job of jobs) {
     const asset = body.match(pattern)?.[1];
     if (!asset) continue;
     const contents = await fetch(base + asset).then((r) => r.text());
-    const name = asset.split('/').pop();
+    // Without the ?v= fingerprint, which has no place in a file name.
+    const name = asset.split('?')[0].split('/').pop();
     fs.writeFileSync(path.join(path.dirname(job.out), name), contents);
     out = out.replaceAll(asset, `./${name}`);
   }

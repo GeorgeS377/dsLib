@@ -21,13 +21,10 @@
     <button class="btn btn--ghost" type="submit"><%= t('common.search') %></button>
   </form>
 
-  <nav class="btn-row" aria-label="<%= t('common.filters') %>">
+  <nav class="segmented" aria-label="<%= t('common.filters') %>">
     <% statuses.forEach(function (option) { %>
-      <a class="btn btn--small <%= status === option ? '' : 'btn--ghost' %>"
-         href="<%= statusUrl(option) %>"
-         <% if (status === option) { %>aria-current="page"<% } %>>
-        <%= t('staff.loans.status.' + option) %>
-      </a>
+      <a class="segmented__item" href="<%= statusUrl(option) %>"
+         <% if (status === option) { %>aria-current="page"<% } %>><%= t('staff.loans.status.' + option) %></a>
     <% }); %>
   </nav>
 
@@ -42,7 +39,7 @@
   <% if (results.total === 0) { %>
     <div class="state">
       <h2 class="state__title"><%= t('staff.loans.empty') %></h2>
-      <p><%= status === 'open' ? t('staff.loans.emptyOpen') : '' %></p>
+      <% if (status === 'open' && !q) { %><p><%= t('staff.loans.emptyOpen') %></p><% } %>
     </div>
   <% } else { %>
     <section>
@@ -51,58 +48,66 @@
       </p>
 
       <div class="table-wrap mt-3">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col"><%= t('staff.loan.book') %></th>
-              <th scope="col"><%= t('staff.loan.borrower') %></th>
-              <th scope="col"><%= t('staff.loans.loaned') %></th>
-              <th scope="col"><%= t('staff.loan.due') %></th>
-              <th scope="col"><span class="visually-hidden"><%= t('common.edit') %></span></th>
+        <table class="table--cards" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader"><%= t('staff.loan.book') %></th>
+              <th scope="col" role="columnheader"><%= t('staff.loan.borrower') %></th>
+              <th scope="col" role="columnheader"><%= t('staff.loans.loaned') %></th>
+              <th scope="col" role="columnheader"><%= t('staff.loan.due') %></th>
+              <th scope="col" role="columnheader"><span class="visually-hidden"><%= t('staff.loans.actions') %></span></th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             <% results.rows.forEach(function (loan) { %>
-              <tr>
-                <td>
-                  <a class="list__link" href="/staff/books/<%= loan.book_id %>"><%= loan.book_title %></a>
+              <tr role="row">
+                <td class="cell-title" role="cell">
+                  <a class="list__title" href="/staff/books/<%= loan.book_id %>"><%= loan.book_title %></a>
                   <% if (loan.barcode) { %>
                     <br><span class="mono small faint"><%= loan.barcode %></span>
                   <% } %>
                 </td>
-                <td>
+                <td role="cell" data-label="<%= t('staff.loan.borrower') %>">
+                  <span>
                   <%# Borrower names appear here because this page is behind
                       authentication. No public template reads this table. -%>
                   <a class="list__link" href="/staff/borrowers/<%= loan.borrower_id %>"><%= loan.borrower_name %></a>
                   <% if (loan.borrower_class) { %>
                     <span class="faint small">(<%= loan.borrower_class %>)</span>
                   <% } %>
+                  </span>
                 </td>
-                <td class="nowrap faint small"><%= loan.loaned_at.slice(0, 10) %></td>
-                <td class="nowrap">
-                  <% if (loan.returned_at) { %>
-                    <span class="pill pill--quiet">
-                      <%= t('staff.loans.returnedAt') %> <%= loan.returned_at.slice(0, 10) %>
-                    </span>
-                  <% } else if (loan.is_overdue) { %>
-                    <span class="pill pill--warn"><%= loan.due_at.slice(0, 10) %></span>
-                  <% } else { %>
-                    <span class="pill"><%= loan.due_at.slice(0, 10) %></span>
-                  <% } %>
+                <td class="nowrap muted" role="cell" data-label="<%= t('staff.loans.loaned') %>">
+                  <time datetime="<%= loan.loaned_at.slice(0, 10) %>"><%= formatDate(loan.loaned_at) %></time>
                 </td>
-                <td class="nowrap cell-actions">
+                <td class="nowrap" role="cell" data-label="<%= t('staff.loan.due') %>">
+                  <span class="row gap-2">
+                    <time datetime="<%= loan.due_at.slice(0, 10) %>"><%= formatDate(loan.due_at) %></time>
+                    <% if (loan.returned_at) { %>
+                      <span class="pill pill--quiet">
+                        <%= t('staff.loans.returnedAt') %>
+                        <time datetime="<%= loan.returned_at.slice(0, 10) %>"><%= formatDate(loan.returned_at) %></time>
+                      </span>
+                    <% } else if (loan.is_overdue) { %>
+                      <span class="pill pill--warn"><%= t('staff.loans.daysLate', { count: daysLate(loan.due_at) }) %></span>
+                    <% } %>
+                  </span>
+                </td>
+                <td class="nowrap cell-actions" role="cell">
                   <% if (!loan.returned_at) { %>
                     <div class="btn-row no-wrap-row">
                       <form method="post" action="/staff/loans/checkin">
                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <input type="hidden" name="loan_id" value="<%= loan.id %>">
-                        <button class="btn btn--small" type="submit">
+                        <button class="btn btn--small" type="submit"
+                                aria-label="<%= t('staff.action.checkin') %>: <%= loan.book_title %>, <%= loan.borrower_name %>">
                           <%= t('staff.action.checkin') %>
                         </button>
                       </form>
                       <form method="post" action="/staff/loans/<%= loan.id %>/renew">
                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                        <button class="btn btn--small" type="submit">
+                        <button class="btn btn--ghost btn--small" type="submit"
+                                aria-label="<%= t('staff.loans.renew') %>: <%= loan.book_title %>, <%= loan.borrower_name %>">
                           <%= t('staff.loans.renew') %>
                         </button>
                       </form>

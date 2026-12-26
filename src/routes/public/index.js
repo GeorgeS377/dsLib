@@ -12,6 +12,7 @@ import {
 import { catalogueFacets } from '../../db/queries/facets.js';
 import { listPublishedAnnouncements } from '../../db/queries/announcements.js';
 import { publicStats } from '../../db/queries/stats.js';
+import { firstLetter, languageName } from '../../lib/format.js';
 import { buildUrl, pageWindow, resultRange, withParams } from '../../lib/urls.js';
 import {
   hasActiveFilters,
@@ -54,6 +55,7 @@ export default async function publicRoutes(app) {
       sortUrl: (sort) => buildUrl('/', withParams(kept, { sort, page: undefined })),
       clearUrl: buildUrl('/', { q: query.q }),
       hasFilters: hasActiveFilters(query),
+      activeFilters: activeFilters({ query, facets, kept, basePath: '/', t: reply.locals.t }),
       ...facets,
       topCategories: facets.categories.slice(0, 12),
       announcements: listPublishedAnnouncements(db),
@@ -67,6 +69,7 @@ export default async function publicRoutes(app) {
   app.get('/books', async (request, reply) => {
     // Lenient parsing: a hand-edited URL yields a sensible page, not an error.
     const query = searchQuerySchema.parse(request.query ?? {});
+    const facets = catalogueFacets(db, { selectedAuthors: query.author });
     const filters = searchFilters(query, { perPage: PER_PAGE });
     const results = listBooks(db, filters);
 
@@ -86,8 +89,9 @@ export default async function publicRoutes(app) {
       pageUrl: (page) => buildUrl('/books', withParams(kept, { page: page > 1 ? page : undefined })),
       sortUrl: (sort) => buildUrl('/books', withParams(kept, { sort, page: undefined })),
       clearUrl: buildUrl('/books', { q: query.q }),
-      ...catalogueFacets(db, { selectedAuthors: query.author }),
+      ...facets,
       hasFilters: hasActiveFilters(query),
+      activeFilters: activeFilters({ query, facets, kept, basePath: '/books', t: reply.locals.t }),
     });
   });
 
@@ -166,9 +170,11 @@ export default async function publicRoutes(app) {
   // --------------------------------------------------------------- authors
   app.get('/authors', async (request, reply) => {
     const q = typeof request.query?.q === 'string' ? request.query.q.slice(0, 100) : undefined;
+    const authors = listPublicAuthors(db, { q });
     return reply.render('public/authors', {
       title: reply.locals.t('authors.title'),
-      authors: listPublicAuthors(db, { q }),
+      authors,
+      groups: groupByLetter(authors),
       q,
     });
   });
@@ -213,6 +219,58 @@ export default async function publicRoutes(app) {
   });
 }
 
+/** Below this most letters would be a heading over a single name. */
+const LETTERS_FROM = 60;
+
+/**
+ * Split an alphabetical list of authors at each new first letter.
+ * @returns {{ letter: string | null, authors: object[] }[]}
+ */
+function groupByLetter(authors) {
+  if (authors.length === 0) return [];
+  if (authors.length < LETTERS_FROM) return [{ letter: null, authors }];
+
+  const groups = [];
+  for (const author of authors) {
+    const letter = firstLetter(author.name);
+    if (groups.at(-1)?.letter !== letter) groups.push({ letter, authors: [] });
+    groups.at(-1).authors.push(author);
+  }
+  return groups;
+}
+
+/**
+ * The filters in force, in words, each with the address of the same page
+ * without it.
+ *
+ * @returns {{ label: string, removeUrl: string }[]}
+ */
+function activeFilters({ query, facets, kept, basePath, t }) {
+  const without = (overrides) => buildUrl(basePath, withParams(kept, { ...overrides, page: undefined }));
+  const oneLess = (key, value) => without({ [key]: kept[key].filter((item) => item !== value) });
+  // A filter naming something the catalogue does not have — an old bookmark —
+  // is still narrowing the results, so it is still listed.
+  const nameOf = (list, id) => list.find((item) => item.id === id)?.name ?? `#${id}`;
+
+  return [
+    ...query.category.map((id) => ({
+      label: nameOf(facets.categories, id),
+      removeUrl: oneLess('category', id),
+    })),
+    ...query.author.map((id) => ({
+      label: nameOf(facets.authors, id),
+      removeUrl: oneLess('author', id),
+    })),
+    ...query.year.map((year) => ({ label: String(year), removeUrl: oneLess('year', year) })),
+    ...(query.language
+      ? [{ label: languageName(query.language, t.lang), removeUrl: without({ language: undefined }) }]
+      : []),
+    ...(query.available
+      ? [{ label: t('search.filter.availableOnly'), removeUrl: without({ available: undefined }) }]
+      : []),
+  ];
+}
+
 /**
  * A "back to results" link, but only when the visitor actually arrived from a
  * search on this site. Same-origin and path-prefix checked, so the header
@@ -225,7 +283,13 @@ function refererSearchUrl(request) {
     const url = new URL(referer);
     const host = request.headers.host;
     if (host && url.host !== host) return null;
-    if (!['/books', '/categories', '/authors'].some((p) => url.pathname.startsWith(p))) return null;
+    // The front page is the catalogue too, and the likeliest place to have
+    // come from — but only once it was narrowed; otherwise "back to results"
+    // promises results nobody asked for.
+    const isListing =
+      ['/books', '/categories', '/authors'].some((p) => url.pathname.startsWith(p)) ||
+      (url.pathname === '/' && url.search !== '');
+    if (!isListing) return null;
     if (url.pathname.match(/^\/books\/\d+$/)) return null;
     return url.pathname + url.search;
   } catch {
