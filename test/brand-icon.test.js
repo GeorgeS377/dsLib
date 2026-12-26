@@ -141,10 +141,10 @@ describe('storeBrandIcon', () => {
   });
 
   it('refuses a well-formed header with a corrupt body', async () => {
-    const corrupt = Buffer.concat([
-      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-      Buffer.alloc(64, 0x7f),
-    ]);
+    // The signature and the size are real, so the pixel ceiling has nothing to
+    // object to; everything after them is noise.
+    const real = await new Jimp({ width: 64, height: 64 }).getBuffer('image/png');
+    const corrupt = Buffer.concat([real.subarray(0, 24), Buffer.alloc(64, 0x7f)]);
     const result = await storeBrandIcon(corrupt, { uploadDir, maxBytes: 2_000_000 });
     assert.equal(result.ok, false);
     assert.equal(result.reason, 'unreadable');

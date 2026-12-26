@@ -30,11 +30,18 @@
     "@fastify/session": "^11.2.2",
     "@fastify/static": "^10.1.12",
     "@fastify/view": "^11.1.1",
-    "@jimp/wasm-webp": "^1.7.0",
+    "@jimp/core": "^1.7.0",
+    "@jimp/js-jpeg": "^1.7.0",
+    "@jimp/js-png": "^1.7.0",
+    "@jimp/plugin-crop": "^1.7.0",
+    "@jimp/plugin-resize": "^1.7.0",
+    "@jsquash/webp": "^1.5.0",
     "dotenv": "^16.6.1",
     "ejs": "^3.1.10",
     "fastify": "^5.12.10",
-    "jimp": "^1.7.0",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "jimp": "^1.7.0"
   }
 }
