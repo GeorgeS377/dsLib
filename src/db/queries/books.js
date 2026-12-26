@@ -167,8 +167,15 @@ export function listBooks(db, filters = {}) {
   const totalPages = Math.max(1, Math.ceil(total / perPage));
   const page = clamp(filters.page ?? 1, 1, totalPages);
 
+  // The page is chosen first and described second. LIST_COLUMNS counts copies
+  // and gathers authors with a subquery each, and in one flat SELECT SQLite
+  // works those out for every matching title before it sorts and discards all
+  // but a page of them.
   const rows = db.all(
-    `SELECT ${LIST_COLUMNS} FROM book b ${where.sql} ORDER BY ${orderBy} LIMIT ? OFFSET ?`,
+    `SELECT ${LIST_COLUMNS}
+       FROM book b
+      WHERE b.id IN (SELECT b.id FROM book b ${where.sql} ORDER BY ${orderBy} LIMIT ? OFFSET ?)
+      ORDER BY ${orderBy}`,
     ...where.params,
     perPage,
     (page - 1) * perPage,
@@ -182,9 +189,9 @@ export function recentBooks(db, limit = 8) {
   return db.all(
     `SELECT ${LIST_COLUMNS}
        FROM book b
-      WHERE b.archived_at IS NULL
-      ORDER BY b.created_at DESC, b.id DESC
-      LIMIT ?`,
+      WHERE b.id IN (SELECT b.id FROM book b WHERE b.archived_at IS NULL
+                      ORDER BY b.created_at DESC, b.id DESC LIMIT ?)
+      ORDER BY b.created_at DESC, b.id DESC`,
     clamp(limit, 1, 50),
   );
 }

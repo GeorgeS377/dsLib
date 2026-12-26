@@ -9,7 +9,7 @@ import {
   getCategoryBySlug,
   listPublicCategories,
 } from '../../db/queries/categories.js';
-import { distinctLanguages, distinctYears } from '../../db/queries/books.js';
+import { catalogueFacets } from '../../db/queries/facets.js';
 import { listPublishedAnnouncements } from '../../db/queries/announcements.js';
 import { publicStats } from '../../db/queries/stats.js';
 import { buildUrl, pageWindow, resultRange, withParams } from '../../lib/urls.js';
@@ -27,8 +27,8 @@ export default async function publicRoutes(app) {
 
   // ------------------------------------------------------------------ home
   app.get('/', async (request, reply) => {
-    const categories = listPublicCategories(db);
     const query = searchQuerySchema.parse(request.query ?? {});
+    const facets = catalogueFacets(db, { selectedAuthors: query.author });
     const filters = searchFilters(query, { perPage: PER_PAGE });
     const results = listBooks(db, filters);
     const kept = preservedParams(query);
@@ -44,7 +44,7 @@ export default async function publicRoutes(app) {
     return reply.render('public/home', {
       title: null,
       recent: recentBooks(db, 8),
-      stats: publicStats(db),
+      stats: db.cached('publicStats', () => publicStats(db)),
       query,
       kept,
       results,
@@ -54,11 +54,8 @@ export default async function publicRoutes(app) {
       sortUrl: (sort) => buildUrl('/', withParams(kept, { sort, page: undefined })),
       clearUrl: buildUrl('/', { q: query.q }),
       hasFilters: hasActiveFilters(query),
-      categories,
-      authors: listPublicAuthors(db),
-      years: distinctYears(db),
-      languages: distinctLanguages(db),
-      topCategories: categories.slice(0, 12),
+      ...facets,
+      topCategories: facets.categories.slice(0, 12),
       announcements: listPublishedAnnouncements(db),
       // The first interface's home page has its own prominent search field, so
       // its header does not repeat it.
@@ -89,10 +86,7 @@ export default async function publicRoutes(app) {
       pageUrl: (page) => buildUrl('/books', withParams(kept, { page: page > 1 ? page : undefined })),
       sortUrl: (sort) => buildUrl('/books', withParams(kept, { sort, page: undefined })),
       clearUrl: buildUrl('/books', { q: query.q }),
-      categories: listPublicCategories(db),
-      authors: listPublicAuthors(db),
-      years: distinctYears(db),
-      languages: distinctLanguages(db),
+      ...catalogueFacets(db, { selectedAuthors: query.author }),
       hasFilters: hasActiveFilters(query),
     });
   });

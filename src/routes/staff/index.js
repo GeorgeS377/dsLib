@@ -33,6 +33,19 @@ export default async function staffRoutes(app) {
 
   // ------------------------------------------------------- protected part
   await app.register(async (protectedScope) => {
+    protectedScope.addHook('onRequest', async (request, reply) => {
+      // Readers' names appear on these pages, and the computer at the desk is
+      // shared. Without no-store, pressing Back after signing out brought the
+      // last page up again from the browser's own copy.
+      reply.header('cache-control', 'no-store');
+
+      // And sent as they are. Compressing a page that holds both private text
+      // and something taken from the address lets its size give the text away
+      // (BREACH). It is a remote possibility; these are children's names, and
+      // the pages are small.
+      request.headers['x-no-compression'] = '1';
+    });
+
     protectedScope.addHook('onRequest', requireStaff(protectedScope));
 
     // Staff template locals: the signed-in user, a CSRF token for forms, and

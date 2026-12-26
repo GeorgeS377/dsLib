@@ -26,9 +26,9 @@
        data-cropper-width="200" data-cropper-height="200">
     <div class="setup__tile setup__tile--image" data-cropper-current>
       <% if (brandIcon) { %>
-        <img src="/brand/<%= brandIcon.replace(/\.png$/, '') %>-512.png" alt="">
+        <img src="/brand/<%= brandIcon.replace(/\.png$/, '') %>-180.png" alt="">
       <% } else { %>
-        <img src="/assets/default-icon-512.png" alt="">
+        <img src="<%= asset('default-icon-180.png') %>" alt="">
       <% } %>
     </div>
 

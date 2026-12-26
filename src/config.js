@@ -35,6 +35,10 @@ const schema = z.object({
   SESSION_IDLE_MINUTES: z.coerce.number().int().min(1).max(10080).default(480),
   SESSION_ABSOLUTE_MINUTES: z.coerce.number().int().min(1).max(10080).default(720),
 
+  // Pages per minute from one address. A school usually shares a single public
+  // address, so this has to fit a full computer room, not a person.
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(30).max(100_000).default(1200),
+
   DATABASE_PATH: z.string().min(1).default('./data/library.db'),
 
   UPLOAD_DIR: z.string().min(1).default('./data/uploads'),
@@ -148,6 +152,8 @@ function load(env) {
     sessionUsingEphemeralSecret: secretMissing,
     sessionIdleMs: c.SESSION_IDLE_MINUTES * 60_000,
     sessionAbsoluteMs: c.SESSION_ABSOLUTE_MINUTES * 60_000,
+
+    rateLimitPerMinute: c.RATE_LIMIT_PER_MINUTE,
 
     databasePath: resolve(c.DATABASE_PATH),
     uploadDir: resolve(c.UPLOAD_DIR),

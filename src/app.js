@@ -3,6 +3,7 @@
 // listens. Keeping the two apart means tests never bind a port.
 import fs from 'node:fs';
 import path from 'node:path';
+import fastifyCompress from '@fastify/compress';
 import fastifyCookie from '@fastify/cookie';
 import fastifyCsrf from '@fastify/csrf-protection';
 import fastifyFormbody from '@fastify/formbody';
@@ -17,6 +18,7 @@ import Fastify from 'fastify';
 import { config as defaultConfig } from './config.js';
 import { getDatabase } from './db/index.js';
 import { countStaff } from './db/queries/staff.js';
+import { createAssets } from './lib/assets.js';
 import { normalize } from './lib/normalize.js';
 import {
   LANG_COOKIE,
@@ -52,6 +54,9 @@ const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60;
  * the request really is abnormal and the transport cutting it off is right.
  */
 const UPLOAD_CEILING_MULTIPLIER = 4;
+/** Requests answered with a file rather than a rendered page. */
+const STATIC_PATH = /^\/(?:assets|covers|brand)\/|^\/favicon\.ico$/;
+
 const THEME_COOKIE = 'theme';
 const THEMES = ['light', 'dark'];
 
@@ -115,6 +120,17 @@ export async function buildApp({ config = defaultConfig, logger, db, onRoute } =
     strictTransportSecurity: config.isProduction
       ? { maxAge: 15552000, includeSubDomains: true }
       : false,
+  });
+
+  // --- Compression --------------------------------------------------------
+  // The pages are mostly markup and shrink to about a tenth. Done here rather
+  // than left to Nginx so that it is true of every deployment, including one
+  // whose site file predates it.
+  //
+  // Not for the staff area: see the onRequest hook in routes/staff/index.js.
+  await app.register(fastifyCompress, {
+    encodings: ['br', 'gzip', 'identity'],
+    globalDecompression: false,
   });
 
   // --- Request parsing ----------------------------------------------------
@@ -247,13 +263,20 @@ export async function buildApp({ config = defaultConfig, logger, db, onRoute } =
 
   // --- Rate limiting ------------------------------------------------------
   // A generous global ceiling; the login route tightens this considerably.
+  //
+  // Generous because of how schools connect: a whole building usually shares
+  // one public address, so this is a limit on a school and not on a person.
+  // Images and stylesheets are left out of the count for the same reason — a
+  // page of covers is two dozen requests, and thirty children opening the
+  // catalogue together were locking each other out before anyone had searched.
+  // They are plain files; the work worth limiting is rendering pages.
   await app.register(fastifyRateLimit, {
     global: true,
-    max: config.isTest ? 100_000 : 300,
+    max: config.isTest ? 100_000 : config.rateLimitPerMinute,
     timeWindow: '1 minute',
     // Never rate-limit by a header we do not trust.
     keyGenerator: (request) => request.ip,
-    allowList: () => config.isTest,
+    allowList: (request) => config.isTest || STATIC_PATH.test(request.url),
   });
 
   // --- Templates ----------------------------------------------------------
@@ -266,19 +289,28 @@ export async function buildApp({ config = defaultConfig, logger, db, onRoute } =
     production: config.isProduction,
     defaultContext: {},
     options: {
-      // Keep EJS from leaking filesystem details into rendered output.
-      rmWhitespace: false,
+      // `production` above only caches the outermost template. Without this,
+      // every include() — two for each book on a page — was read from disk
+      // and compiled again on every request.
+      cache: config.isProduction,
     },
   });
 
   // --- Static assets ------------------------------------------------------
+  const publicRoot = path.join(config.projectRoot, 'src', 'public');
+  const assets = createAssets(publicRoot, { fingerprint: config.isProduction });
   await app.register(fastifyStatic, {
-    root: path.join(config.projectRoot, 'src', 'public'),
+    root: publicRoot,
     prefix: '/assets/',
     index: false,
     // No directory listing: it would expose the asset tree for no benefit.
     list: false,
-    maxAge: config.isProduction ? '7d' : 0,
+    // Set by hand below, because it depends on the address and not the file.
+    cacheControl: false,
+    setHeaders(reply, filePath) {
+      const name = path.relative(publicRoot, filePath).split(path.sep).join('/');
+      reply.header('cache-control', assetCacheControl(assets.isCurrent(name, reply.request.query?.v), config));
+    },
   });
 
   // The library's own icon, written by the setup page and the library
@@ -290,7 +322,7 @@ export async function buildApp({ config = defaultConfig, logger, db, onRoute } =
     index: false,
     list: false,
     decorateReply: false,
-    maxAge: config.isProduction ? '30d' : 0,
+    ...uploadCaching(config),
     serveDotFiles: false,
   });
 
@@ -301,6 +333,8 @@ export async function buildApp({ config = defaultConfig, logger, db, onRoute } =
   // a real ICO would mean a second encoder for no gain.
   app.get('/favicon.ico', async (_request, reply) => {
     const icon = usableBrandIcon(app.db, config);
+    // A day, not a year: this address stays the same when the icon changes.
+    if (config.isProduction) reply.header('cache-control', 'public, max-age=86400');
     if (!icon) {
       // The bytes, not a redirect to them: a favicon is fetched on a cold
       // visit to every page, and two round trips for an icon that has not
@@ -325,7 +359,7 @@ export async function buildApp({ config = defaultConfig, logger, db, onRoute } =
     list: false,
     // A second @fastify/static instance must not re-decorate reply.sendFile.
     decorateReply: false,
-    maxAge: config.isProduction ? '30d' : 0,
+    ...uploadCaching(config),
     // Never let a dotfile or an unexpected extension be served from here.
     serveDotFiles: false,
   });
@@ -418,7 +452,8 @@ export async function buildApp({ config = defaultConfig, logger, db, onRoute } =
       viewMode: request.viewMode,
       viewUrl: (target) => withQueryParam(request.url, 'view', target),
       uiUrl: (target) => withQueryParam(request.url, 'ui', target),
-      stylesheet: stylesheetFor(request.uiFlavour),
+      asset: assets.url,
+      stylesheet: assets.url(stylesheetFor(request.uiFlavour)),
       supportedLangs: SUPPORTED_LANGS,
       // The database's name when one has been saved in the browser, the
       // environment's otherwise — see src/lib/settings.js for the rule.
@@ -490,7 +525,7 @@ export async function buildApp({ config = defaultConfig, logger, db, onRoute } =
         // cookie, so the first page a teacher ever saw was new markup against
         // the old interface's CSS, which renders as unstyled text. Found by
         // opening it, not by a test.
-        stylesheet: stylesheetFor('next'),
+        stylesheet: assets.url(stylesheetFor('next')),
         setupStep: data.step ?? 1,
         ...data,
       },
@@ -565,6 +600,26 @@ function usableBrandIcon(db, config) {
   return fs.existsSync(path.join(config.uploadDir, 'icons', brandIconFile(name, 32)))
     ? name
     : null;
+}
+
+/**
+ * How long a browser may keep a stylesheet, a script or a font.
+ *
+ * For good when the address carries the file's current fingerprint. An address
+ * without one — a bookmark, a page saved before an update — is worth an hour,
+ * after which the browser asks again.
+ */
+function assetCacheControl(isCurrent, config) {
+  if (!config.isProduction) return 'no-cache';
+  return isCurrent ? 'public, max-age=31536000, immutable' : 'public, max-age=3600';
+}
+
+/**
+ * Uploaded files are named with a fresh UUID each time and never rewritten, so
+ * a given address can be kept for good.
+ */
+function uploadCaching(config) {
+  return config.isProduction ? { maxAge: '365d', immutable: true } : { maxAge: 0 };
 }
 
 /** Render one of the error templates, falling back to plain text. */

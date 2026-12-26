@@ -67,6 +67,9 @@ function wrap(raw, file) {
   const cache = new Map();
   // Transaction nesting depth, used by transaction() below.
   let depth = 0;
+  // Answers kept by cached() below, and the state of the data they are true of.
+  const answers = new Map();
+  let answersVersion = '';
 
   const prepare = (sql) => {
     let statement = cache.get(sql);
@@ -89,6 +92,40 @@ function wrap(raw, file) {
     /** All matching rows. */
     all(sql, ...params) {
       return prepare(sql).all(...params);
+    },
+
+    /**
+     * Remember an answer until anything at all in the database changes.
+     *
+     * For figures every visitor is shown and hardly anyone alters: how many
+     * books each category holds, which years there are. There is no list of
+     * things that invalidate it, so there is none to forget to add to —
+     * SQLite counts the rows this connection has written (total_changes) and
+     * notices commits by any other (data_version), and between them those
+     * cover every way the answer could become wrong. Reading both costs a few
+     * microseconds.
+     *
+     * The value is shared between requests. Do not modify it.
+     *
+     * @template T
+     * @param {string} key Names the question, including any arguments to it.
+     * @param {() => T} compute
+     * @returns {T}
+     */
+    cached(key, compute) {
+      // Inside a transaction the answer may rest on rows that are about to be
+      // rolled back, which neither counter would report.
+      if (depth > 0) return compute();
+
+      const written = prepare('SELECT total_changes() AS n').get().n;
+      const elsewhere = prepare('PRAGMA data_version').get().data_version;
+      const version = `${written}:${elsewhere}`;
+      if (version !== answersVersion) {
+        answers.clear();
+        answersVersion = version;
+      }
+      if (!answers.has(key)) answers.set(key, compute());
+      return answers.get(key);
     },
 
     /** Execute a statement; returns { changes, lastInsertRowid }. */
@@ -139,6 +176,15 @@ function wrap(raw, file) {
         }
         throw error;
       }
+    },
+
+    /**
+     * Let SQLite refresh the statistics it plans queries with, where it thinks
+     * they are stale. Cheap by design — it samples, and usually does nothing —
+     * so the server calls it on the way up and on the way down.
+     */
+    optimize() {
+      raw.exec('PRAGMA analysis_limit = 400; PRAGMA optimize = 0x10002;');
     },
 
     /** Cheap liveness probe for /healthz. Throws if the file is unusable. */
