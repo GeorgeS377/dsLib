@@ -1,6 +1,6 @@
 # Issue tracker: Local Markdown
 
-Issues and specs for this repo live as markdown files in `.scratch/`. GitHub Issues is switched off on `valasme/dsLib`; if it is ever switched on, run `/setup-matt-pocock-skills` again to move over.
+Issues and specs for this repo live as markdown files in `.scratch/`. GitHub Issues was switched off on the fork this was set up in (`valasme/dsLib`). To use GitHub Issues instead, run `/setup-matt-pocock-skills` again.
 
 `.scratch/` is committed, so a ticket is visible to whoever picks the work up next.
 
