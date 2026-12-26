@@ -96,6 +96,7 @@ if [ "$ASSUME_YES" != "--yes" ]; then
   echo "This will replace:"
   echo "  ${DATABASE_PATH}"
   echo "  ${UPLOAD_DIR}/covers"
+  echo "  ${UPLOAD_DIR}/icons"
   echo
   echo "The current data will be moved aside first, not deleted."
   printf "Continue? [y/N] "
@@ -113,7 +114,7 @@ fi
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 ASIDE="${BACKUP_DIR:-${PROJECT_ROOT}/backups}/pre-restore-${STAMP}"
 
-if [ -f "$DATABASE_PATH" ] || [ -d "${UPLOAD_DIR}/covers" ]; then
+if [ -f "$DATABASE_PATH" ] || [ -d "${UPLOAD_DIR}/covers" ] || [ -d "${UPLOAD_DIR}/icons" ]; then
   mkdir -p "$ASIDE"
   chmod 700 "$ASIDE"
   echo "Moving current data to ${ASIDE}"
@@ -125,10 +126,13 @@ if [ -f "$DATABASE_PATH" ] || [ -d "${UPLOAD_DIR}/covers" ]; then
     [ -f "${DATABASE_PATH}-shm" ] && mv "${DATABASE_PATH}-shm" "${ASIDE}/" || true
   fi
 
-  if [ -d "${UPLOAD_DIR}/covers" ]; then
-    mkdir -p "${ASIDE}/covers"
-    mv "${UPLOAD_DIR}/covers" "${ASIDE}/covers-current"
-  fi
+  # Under the names a backup uses, so that this directory is one: running this
+  # script on it undoes the restore.
+  for KIND in covers icons; do
+    if [ -d "${UPLOAD_DIR}/${KIND}" ]; then
+      mv "${UPLOAD_DIR}/${KIND}" "${ASIDE}/${KIND}"
+    fi
+  done
 fi
 
 # --- Restore -------------------------------------------------------------
@@ -137,15 +141,17 @@ cp "${SOURCE}/library.db" "$DATABASE_PATH"
 chmod 600 "$DATABASE_PATH"
 echo "Restored database"
 
-if [ -d "${SOURCE}/covers" ]; then
-  mkdir -p "${UPLOAD_DIR}/covers"
-  cp -a "${SOURCE}/covers/." "${UPLOAD_DIR}/covers/"
-  COUNT="$(find "${UPLOAD_DIR}/covers" -type f | wc -l | tr -d ' ')"
-  echo "Restored ${COUNT} cover file(s)"
-else
-  mkdir -p "${UPLOAD_DIR}/covers"
-  echo "Backup contained no covers"
-fi
+for KIND in covers icons; do
+  mkdir -p "${UPLOAD_DIR}/${KIND}"
+  if [ -d "${SOURCE}/${KIND}" ]; then
+    cp -a "${SOURCE}/${KIND}/." "${UPLOAD_DIR}/${KIND}/"
+    COUNT="$(find "${UPLOAD_DIR}/${KIND}" -type f | wc -l | tr -d ' ')"
+    echo "Restored ${COUNT} file(s) in ${KIND}"
+  else
+    # Backups made before icons were included have none.
+    echo "Backup contained no ${KIND}"
+  fi
+done
 
 # --- Apply any migrations the restored database predates -----------------
 # A backup from an older release may be behind the current schema.

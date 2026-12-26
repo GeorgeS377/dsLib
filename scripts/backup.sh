@@ -6,7 +6,7 @@
 #   ./scripts/backup.sh [destination-directory]
 #
 # The destination defaults to ./backups. Each run produces one timestamped
-# directory containing library.db and covers/.
+# directory containing library.db, covers/ and icons/.
 #
 # Safe to run while the application is serving requests: the database is
 # copied with SQLite's own backup API (via `sqlite3 .backup`, or Node's
@@ -97,15 +97,19 @@ if [ "$INTEGRITY" != "ok" ]; then
 fi
 echo "  integrity ok"
 
-# --- Cover images ---------------------------------------------------------
-if [ -d "${UPLOAD_DIR}/covers" ]; then
-  mkdir -p "${DEST}/covers"
-  cp -a "${UPLOAD_DIR}/covers/." "${DEST}/covers/"
-  COUNT="$(find "${DEST}/covers" -type f | wc -l | tr -d ' ')"
-  echo "  covers    ${COUNT} file(s)"
-else
-  echo "  covers    none yet"
-fi
+# --- Uploaded images ------------------------------------------------------
+# Book covers, and the library's own icon. The database refers to both by name,
+# so a backup without them restores to pages with holes in them.
+for KIND in covers icons; do
+  if [ -d "${UPLOAD_DIR}/${KIND}" ]; then
+    mkdir -p "${DEST}/${KIND}"
+    cp -a "${UPLOAD_DIR}/${KIND}/." "${DEST}/${KIND}/"
+    COUNT="$(find "${DEST}/${KIND}" -type f | wc -l | tr -d ' ')"
+    printf '  %-9s %s file(s)\n' "$KIND" "$COUNT"
+  else
+    printf '  %-9s none yet\n' "$KIND"
+  fi
+done
 
 # --- Record what produced this backup ------------------------------------
 # Which migrations the snapshot contains, so a restore can tell whether it

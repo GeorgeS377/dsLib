@@ -197,7 +197,7 @@ describe('restore.sh', () => {
     const output = runScript('restore.sh', [backupDir, '--yes'], instance);
     assert.match(output, /integrity ok/);
     assert.match(output, /Restored database/);
-    assert.match(output, /Restored 1 cover file/);
+    assert.match(output, /Restored 1 file\(s\) in covers/);
 
     // The catalogue is back, at the state the backup captured.
     const restored = openDatabase(instance.dbPath);
@@ -295,6 +295,35 @@ describe('restore.sh', () => {
     assert.ok(tables.includes('loan'), 'the restored database is missing the loan table');
     assert.ok(tables.includes('borrower'));
     db.close();
+  });
+
+  it('brings back the library icon, and can itself be undone', () => {
+    const instance = makeInstance('icons');
+    const iconsDir = path.join(instance.env.UPLOAD_DIR, 'icons');
+    const icon = path.join(iconsDir, 'crest-32.png');
+    const cover = path.join(instance.coversDir, 'cover-fixture.jpg');
+    const backups = path.join(instance.root, 'backups');
+    fs.mkdirSync(iconsDir, { recursive: true });
+    fs.writeFileSync(icon, 'the old crest');
+
+    runScript('backup.sh', [backups], instance);
+    const saved = path.join(backups, fs.readdirSync(backups)[0]);
+
+    // Life goes on: a new crest, a new cover.
+    fs.writeFileSync(icon, 'the new crest');
+    fs.writeFileSync(path.join(instance.coversDir, 'since.jpg'), 'added since');
+
+    runScript('restore.sh', [saved, '--yes'], instance);
+    assert.equal(fs.readFileSync(icon, 'utf8'), 'the old crest');
+    assert.ok(!fs.existsSync(path.join(instance.coversDir, 'since.jpg')));
+
+    // The restore was a mistake. What it set aside is a backup like any other;
+    // the covers used to be in there under a name nothing looked for.
+    const aside = fs.readdirSync(backups).find((name) => name.startsWith('pre-restore-'));
+    runScript('restore.sh', [path.join(backups, aside), '--yes'], instance);
+    assert.equal(fs.readFileSync(icon, 'utf8'), 'the new crest');
+    assert.equal(fs.readFileSync(path.join(instance.coversDir, 'since.jpg'), 'utf8'), 'added since');
+    assert.ok(fs.existsSync(cover));
   });
 });
 

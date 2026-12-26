@@ -64,10 +64,11 @@ server {
     # serves itself.
     charset utf-8;
 
-    # Cover uploads are capped at 2 MB by the application (MAX_UPLOAD_BYTES).
-    # Leave a little headroom for multipart overhead, and keep this in step
-    # with that setting.
-    client_max_body_size 4m;
+    # Bigger than the application's own limit on purpose. It accepts up to four
+    # times MAX_UPLOAD_BYTES (8 MB) so that it can refuse a large photo on the
+    # form, with everything that was typed still there. Refused here instead,
+    # the librarian gets a bare error page and an empty form.
+    client_max_body_size 10m;
 
     access_log /var/log/nginx/dslib-access.log;
     error_log  /var/log/nginx/dslib-error.log;
@@ -84,26 +85,9 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
-    # --- Uploaded cover images --------------------------------------------
-    # Served by the application so that permissions and content types stay in
-    # one place, but cached hard: the filenames are content-addressed UUIDs
-    # and a given file never changes.
-    location /covers/ {
-        proxy_pass http://127.0.0.1:{{port}};
-        include /etc/nginx/proxy_params;
-        proxy_set_header X-Forwarded-Proto $scheme;
-
-        proxy_cache_valid 200 30d;
-        add_header Cache-Control "public, max-age=2592000, immutable";
-    }
-
-    # --- Static assets ----------------------------------------------------
-    location /assets/ {
-        proxy_pass http://127.0.0.1:{{port}};
-        include /etc/nginx/proxy_params;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        add_header Cache-Control "public, max-age=604800";
-    }
+    # Covers, icons, stylesheets and scripts need nothing of their own here.
+    # The application says how long each may be cached and compresses what is
+    # worth compressing. Saying it again in Nginx sends the header twice.
 
     # --- Everything else --------------------------------------------------
     location / {

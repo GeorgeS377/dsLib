@@ -19,8 +19,10 @@ logs/
 .vscode/
 *.swp
 
-# Local AI tool settings (Claude, etc.)
-.claude/
+# Local AI tool settings (Claude, etc.) — except the one file that says which
+# skills this project uses, which is the same for everybody.
+.claude/*
+!.claude/settings.json
 
 # Test and backup scratch
 coverage/
