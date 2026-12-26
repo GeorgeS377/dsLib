@@ -1,7 +1,7 @@
 {
   "name": "dslib",
   "version": "0.1.0",
-  "description": "Simple school library management website \u2014 public catalogue and staff area",
+  "description": "Simple school library management website — public catalogue and staff area",
   "private": true,
   "type": "module",
   "engines": {
@@ -20,19 +20,21 @@
     "deploy:config": "node scripts/render-deploy.js"
   },
   "dependencies": {
-    "@fastify/cookie": "^11.0.2",
+    "@fastify/compress": "^9.4.3",
+    "@fastify/cookie": "^11.1.6",
     "@fastify/csrf-protection": "^7.1.0",
     "@fastify/formbody": "^8.0.2",
-    "@fastify/helmet": "^13.0.1",
-    "@fastify/multipart": "^9.0.3",
-    "@fastify/rate-limit": "^10.2.2",
-    "@fastify/session": "^11.1.0",
-    "@fastify/static": "^10.1.6",
-    "@fastify/view": "^11.0.0",
-    "dotenv": "^16.4.7",
+    "@fastify/helmet": "^13.2.1",
+    "@fastify/multipart": "^9.4.0",
+    "@fastify/rate-limit": "^10.3.0",
+    "@fastify/session": "^11.2.2",
+    "@fastify/static": "^10.1.12",
+    "@fastify/view": "^11.1.1",
+    "@jimp/wasm-webp": "^1.7.0",
+    "dotenv": "^16.6.1",
     "ejs": "^3.1.10",
-    "fastify": "^5.2.1",
-    "jimp": "^1.6.0",
-    "zod": "^3.24.2"
+    "fastify": "^5.12.10",
+    "jimp": "^1.7.0",
+    "zod": "^4.6.7"
   }
 }

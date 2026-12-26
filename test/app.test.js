@@ -1,23 +1,28 @@
 // Application skeleton: boot, health check, security headers, error pages and
-// language switching. These run without a database.
+// language switching. These need no catalogue, only an empty migrated database
+// — supplied explicitly, because buildApp() falls back to the real
+// data/library.db, which a fresh clone does not have and a test must not open.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { buildApp } from '../src/app.js';
-import { cleanupDir, cookieValue, testConfig } from './helpers.js';
+import { cleanupDir, cookieValue, makeTestDb, testConfig } from './helpers.js';
 
 describe('application skeleton', () => {
   let app;
+  let db;
   let dir;
 
   before(async () => {
     const setup = testConfig();
     dir = setup.dir;
-    app = await buildApp({ config: setup.config, logger: false });
+    db = makeTestDb();
+    app = await buildApp({ config: setup.config, db, logger: false });
     await app.ready();
   });
 
   after(async () => {
     await app.close();
+    db.close();
     cleanupDir(dir);
   });
 
@@ -96,7 +101,8 @@ describe('application skeleton', () => {
       // A route that throws, registered on a throwaway instance so the main
       // app under test keeps no debug endpoints.
       const setup = testConfig();
-      const crashing = await buildApp({ config: setup.config, logger: false });
+      const crashingDb = makeTestDb();
+      const crashing = await buildApp({ config: setup.config, db: crashingDb, logger: false });
       crashing.get('/boom', async () => {
         throw new Error('Secret internal detail: connection string xyz');
       });
@@ -111,6 +117,7 @@ describe('application skeleton', () => {
       assert.ok(response.body.includes('Κάτι πήγε λάθος'));
 
       await crashing.close();
+      crashingDb.close();
       cleanupDir(setup.dir);
     });
   });

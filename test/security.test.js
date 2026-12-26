@@ -110,6 +110,42 @@ describe('session store', () => {
     db.close();
   });
 
+  it('does not let a page in flight undo a sign-out', async () => {
+    const db = makeTestDb();
+    const store = new SqliteSessionStore(db);
+    const session = { staffUserId: 7, cookie: { maxAge: 60_000 } };
+    const save = (generation, value) =>
+      new Promise((resolve) => store.compareAndSet('sid', generation, value, (error) => resolve(error)));
+
+    await new Promise((resolve) => store.set('sid', session, resolve));
+    assert.equal(await save('sid', { ...session, seen: 1 }), null, 'a live session was refused');
+
+    await new Promise((resolve) => store.destroy('sid', resolve));
+    assert.equal((await save('sid', session)).code, 'ENOENT');
+    assert.equal(db.value('SELECT COUNT(*) FROM session'), 0, 'the session came back');
+
+    store.stopCleanup();
+    db.close();
+  });
+
+  it('refuses to overwrite a session that was regenerated meanwhile', async () => {
+    const db = makeTestDb();
+    const store = new SqliteSessionStore(db);
+    const at = (generation) => ({
+      cookie: { maxAge: 60_000 },
+      __fastifySessionMetadata: { generation },
+    });
+    const save = (generation, value) =>
+      new Promise((resolve) => store.compareAndSet('sid', generation, value, (error) => resolve(error)));
+
+    await new Promise((resolve) => store.set('sid', at('second'), resolve));
+    assert.equal((await save('first', at('first'))).code, 'ENOENT');
+    assert.equal(await save('second', at('third')), null);
+
+    store.stopCleanup();
+    db.close();
+  });
+
   it('sweeps expired rows so the table cannot grow without bound', async () => {
     const db = makeTestDb();
     const store = new SqliteSessionStore(db);

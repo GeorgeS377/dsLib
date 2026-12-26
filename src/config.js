@@ -3,6 +3,7 @@
 // The app refuses to boot on invalid configuration rather than failing later in
 // a confusing way. In particular it will not start in production without a real
 // SESSION_SECRET, so there is no way to accidentally ship the example value.
+import crypto from 'node:crypto';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -26,7 +27,9 @@ const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   HOST: z.string().min(1).default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  TRUST_PROXY: booleanish.default('false'),
+  // A real boolean, not the string 'false': zod applies a default *after* the
+  // transform above, so a string here would arrive as-is — and be truthy.
+  TRUST_PROXY: booleanish.default(false),
 
   SESSION_SECRET: z.string().default(''),
   SESSION_IDLE_MINUTES: z.coerce.number().int().min(1).max(10080).default(480),
@@ -119,7 +122,7 @@ function load(env) {
   // changes on every restart, which invalidates existing sessions — acceptable
   // locally, and never reachable in production because of the check above.
   const sessionSecret = secretMissing
-    ? 'dev-only-ephemeral-secret-' + Math.random().toString(36).slice(2).padEnd(32, 'x')
+    ? `dev-only-ephemeral-secret-${crypto.randomBytes(32).toString('base64url')}`
     : c.SESSION_SECRET;
 
   if (c.SESSION_ABSOLUTE_MINUTES < c.SESSION_IDLE_MINUTES) {
