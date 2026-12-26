@@ -7,9 +7,21 @@ librarians manage titles, physical copies and lending.
 The interface is Greek by default with an English toggle. Catalogue data is
 stored in whatever language it was catalogued in.
 
-- **Public** — `/` home and search, `/books` browse, `/books/:id` details,
-  `/categories`, `/authors`
-- **Staff** — `/staff` (sign-in required)
+![The catalogue: filters on the left, chosen ones listed above the results, and
+books drawn bound in coloured cloth](docs/images/catalogue.webp)
+
+Most titles in a school library have no cover image, so one without is drawn the
+way a library really keeps a worn book: rebound in cloth, with a paper label.
+
+| | |
+|---|---|
+| ![A title's page in the dark theme](docs/images/title-dark.webp) | ![The staff home page: a search box, what is overdue, and the figures](docs/images/desk.webp) |
+
+![The catalogue, a title, the staff home and the loans on a phone](docs/images/phone.webp)
+
+**On 5,000 titles** a page takes about 5 ms to make and 5 KB to send. **Every
+page** passes WCAG 2.2 AA as far as a machine can check it, light and dark, on a
+phone and on a desk, and works with JavaScript off.
 
 ---
 
@@ -25,6 +37,11 @@ stored in whatever language it was catalogued in.
 - [Security notes](#security-notes)
 - [How it is put together](#how-it-is-put-together)
 - [Troubleshooting](#troubleshooting)
+- [Licence and credits](#licence-and-credits)
+
+Also: [THEME.md](THEME.md) on how it looks, [CONTRIBUTING.md](CONTRIBUTING.md) on
+changing it, [GLOSSARY.md](GLOSSARY.md) on what the words mean, and
+[docs/adr/](docs/adr/) on why it is built this way.
 
 ---
 
@@ -32,25 +49,28 @@ stored in whatever language it was catalogued in.
 
 **Public catalogue** — search by title, author, ISBN, publisher, subject or
 keyword; filter by category, author, year, language and availability; sort and
-paginate. Greek search is case and accent-insensitive, matches partial words,
-and treats final sigma (`ς`) and medial sigma (`σ`) as the same letter, so
-`ΟΔΥΣΣΕΙΆ`, `οδύσσεια` and `οδυσσεια` all find the same book.
+paginate. Greek search ignores case and accents, matches partial words, and
+treats final sigma (`ς`) and medial sigma (`σ`) as the same letter, so
+`ΟΔΥΣΣΕΙΆ`, `οδύσσεια` and `οδυσσεια` all find the same book. The best match
+comes first: the title itself, then titles that begin that way, then the rest.
 
-Browsing happens on one page: the search box lives in the header and the
-filters sit under the heading, always visible. Category, author and year take
-several values at once — picking two subjects means "either", so a reader
-after history *or* science gets both. Categories and authors also have their
-own pages, linked from the footer, for deep links and bookmarks.
+Browsing happens on one page. The filters stand beside the books, or fold above
+them on a phone, and the ones in force are listed over the results, each with its
+own way off. Category, author and year take several values at once: picking two
+subjects means "either", so a reader after history *or* science gets both.
+Categories and authors also have their own pages.
 
-The interface is light by default. A toggle in the header switches to dark and
+A title's page opens with whether it is in, and on which shelf.
+
+The interface is light by default. A link in the footer switches to dark and
 remembers the choice; the operating system's preference is deliberately not
 consulted, because a school library is used in daylight on shared machines.
 
 Availability is always derived from the physical copies and the open loans. It
 is never a typed-in field, so what a student sees matches what is on the shelf.
 
-**Staff area** — a dashboard with catalogue and circulation figures; create,
-edit, archive and delete titles; manage copies with barcodes and shelf
+**Staff area** — one search over books and readers; overdue loans on the first
+page, with the way to close them; create, edit, archive and delete titles; manage copies with barcodes and shelf
 locations; upload cover images; manage categories and authors (including
 merging duplicates); check books out and in; track overdues; manage borrowers;
 and, for administrators, manage staff accounts.
@@ -68,8 +88,8 @@ copy, so search is the path that always works.
 - Roughly 100 MB of disk for the application, plus whatever the catalogue and
   cover images come to.
 
-Every dependency is pure JavaScript. There is no native module, so the server
-needs no C compiler and no `npm rebuild` after a Node upgrade.
+Every dependency is JavaScript or WebAssembly. There is no native module, so the
+server needs no C compiler and no `npm rebuild` after a Node upgrade.
 
 The database is SQLite, through Node's built-in `node:sqlite`. For a school
 library — thousands of titles, a handful of librarians — this is the right
@@ -97,11 +117,15 @@ npm install
 
 cp .env.example .env         # works unedited for local development
 npm run migrate              # create data/library.db
-npm run seed:demo            # optional: 15 demo titles, Greek and English
+npm run seed:demo            # optional: 26 demo titles, Greek and English
 npm run create-admin         # create your sign-in — prompts for a password
 
 npm run dev                  # http://localhost:3000, restarts on change
 ```
+
+Or skip all of that and look around: `npm run review` opens a complete library
+that disappears when you stop it, with readers, loans in every state and an
+administrator to sign in as.
 
 To see the **first-run setup** instead — the three browser steps a teacher
 goes through on a fresh deployment — skip `create-admin` and point the app at
@@ -125,11 +149,14 @@ way an account comes into existence, and it always prompts.
 |---|---|
 | `npm run dev` | Development server with auto-reload |
 | `npm start` | Production server |
-| `npm test` | Full test suite |
+| `npm run review` | A throwaway library to look at, on port 3100 |
+| `npm test` | Everything that needs no browser, in seconds |
+| `npm run test:browser` | Every page in Chromium: accessibility, layout, behaviour |
 | `npm run migrate` | Apply pending migrations and show status |
 | `npm run seed:demo` | Add demo catalogue data (safe to re-run) |
 | `npm run create-admin` | Create a staff account |
 | `npm run reindex` | Rebuild the search index for every title |
+| `npm run prune-covers` | Delete cover images no title refers to |
 | `npm run deploy:config` | Write the Nginx site and systemd unit from `.env` |
 
 ---
@@ -140,14 +167,26 @@ way an account comes into existence, and it always prompts.
 npm test
 ```
 
-This runs the whole suite — the public catalogue, access control, validation,
-circulation, privacy, and a real backup/restore round trip — in a few seconds
-against throwaway databases. It never touches `data/library.db`.
+This runs the public catalogue, access control, validation, circulation, privacy,
+the palette's contrast and a real backup and restore, in a few seconds and
+against throwaway databases. It never opens `data/library.db`.
+
+```bash
+npx playwright install chromium              # once
+npm run test:browser
+```
+
+This opens every page in a real browser, in both themes, on a phone and on a
+desk, and checks it against WCAG 2.2 AA. It also uses the catalogue the way a
+person does: searching, filtering, going back, with the keyboard, and without
+JavaScript.
 
 ```bash
 node --test "test/public.test.js"            # one file
 node --test --watch "test/**/*.test.js"      # watch mode
 ```
+
+Both run on GitHub for every pull request.
 
 ---
 
@@ -166,6 +205,7 @@ The settings that matter in production:
 | `HOST` | `127.0.0.1`, so the port is not reachable from outside the machine. |
 | `PORT` | Default `3000`. |
 | `TRUST_PROXY` | **`true` when behind Nginx.** See the warning below. |
+| `RATE_LIMIT_PER_MINUTE` | Pages one address may ask for in a minute. Default 1200, because a whole school usually shares one address. |
 | `DATABASE_PATH` | Default `./data/library.db`. |
 | `UPLOAD_DIR` | Default `./data/uploads`. |
 | `DEFAULT_LOAN_DAYS` | Loan period offered at checkout, **only until one is saved in the browser**. Default 14. |
@@ -273,7 +313,9 @@ no user data is rendered as raw HTML.
 
 **Uploads.** Cover images are identified by magic bytes rather than by the
 claimed extension or content type, so an SVG or a script named `.png` is
-refused. Accepted images are re-encoded, which both strips metadata (a cover
+refused. The dimensions are read from the file's header before anything is
+decoded, so a small file that unpacks into an enormous image is turned away
+unopened. Accepted images are re-encoded, which both strips metadata (a cover
 photographed on a phone would otherwise carry its GPS coordinates) and
 guarantees the bytes served are ours. Stored filenames are UUIDs, so an
 uploaded filename cannot influence the write path.
@@ -282,6 +324,10 @@ uploaded filename cannot influence the write path.
 application ships no inline script or style, and a test asserts the templates
 never emit any — plus `nosniff`, `frame-ancestors 'none'`, a same-origin
 referrer policy, and HSTS in production.
+
+**Shared computers.** Staff pages are sent with `no-store`, so pressing Back
+after signing out does not bring readers' names up again. Signing out deletes the
+session on the server, and a page still loading at that moment cannot restore it.
 
 **Error handling.** Visitors see a generic page; stack traces, SQL and file
 paths go to the log only. `/healthz` reports status without revealing
@@ -315,6 +361,8 @@ src/
     migrations/        numbered .sql files
     queries/           all SQL, one module per concern
   lib/
+    assets.js          fingerprinted addresses for stylesheets and scripts
+    format.js          dates, initials and names as a person reads them
     normalize.js       Greek-aware search normalization
     password.js        scrypt hashing
     auth.js            the staff guard
@@ -322,18 +370,21 @@ src/
     validation.js      zod schemas
     session-store.js   SQLite-backed sessions
     upload.js          cover image validation and processing
+    webp.js            reading WebP, which Jimp does not do in Node
   routes/
     public/            the catalogue — no authentication
     staff/             the staff area — index.js holds the guard
-  views/               EJS templates
-  public/              CSS, one progressive-enhancement script, favicon
-scripts/               create-admin, seed, reindex, backup, restore
-test/                  the suite
+  views/next/          the interface: layouts, partials, pages
+  views/               the first interface, still served to whoever asks for it
+  public/              CSS, one progressive-enhancement script, fonts, icons
+scripts/               create-admin, review, seed, reindex, backup, restore
+test/                  the suite; test/browser/ is the part that needs one
 deploy/                systemd and Nginx templates; npm run deploy:config fills them in
 data/                  the database and uploads (gitignored, never committed)
 ```
 
-Two design decisions worth knowing before changing anything:
+Two design decisions worth knowing before changing anything. The rest are in
+[docs/adr/](docs/adr/).
 
 **Greek search needs a normalized column.** SQLite's `LIKE` and `lower()`
 only fold ASCII — `lower('ΟΔΥΣΣΕΙΑ')` returns it unchanged. So every
@@ -371,11 +422,14 @@ loaded as an external file because the CSP allows no inline script.
 
 See [docs/deploy.md](docs/deploy.md#troubleshooting).
 
-
 ---
 
 ## Licence and credits
 
-See [License](LICENSE)
+GNU Affero General Public License v3. See [LICENSE](LICENSE).
+
+Page titles are set in GFS Didot, by the [Greek Font
+Society](https://fonts.google.com/specimen/GFS+Didot/about), under the [SIL Open
+Font License](src/public/fonts/OFL.txt).
 
 Built for my school's library :D

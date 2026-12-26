@@ -2,7 +2,7 @@
 //
 // Borrower names appear on these pages. They are reachable only inside the
 // authenticated staff scope, and no public template reads the loan or borrower
-// tables — test/privacy.test.js asserts that.
+// tables — test/circulation.test.js asserts that.
 import { logAction } from '../../db/queries/audit.js';
 import {
   findOrCreateBorrower,

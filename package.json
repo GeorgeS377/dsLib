@@ -1,7 +1,7 @@
 {
   "name": "dslib",
   "version": "0.1.0",
-  "description": "Simple school library management website — public catalogue and staff area",
+  "description": "A small school library: a public catalogue in Greek and English, and a staff area for lending",
   "private": true,
   "type": "module",
   "engines": {
@@ -47,5 +47,10 @@
     "axe-core": "^4.14.1",
     "jimp": "^1.7.0",
     "playwright": "1.63.0"
+  },
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/valasme/dsLib.git"
   }
 }

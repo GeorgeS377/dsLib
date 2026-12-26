@@ -62,6 +62,8 @@ const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60;
  * the request really is abnormal and the transport cutting it off is right.
  */
 const UPLOAD_CEILING_MULTIPLIER = 4;
+const KEEP_FOR_GOOD = `public, max-age=${ONE_YEAR_SECONDS}, immutable`;
+
 /** Requests answered with a file rather than a rendered page. */
 const STATIC_PATH = /^\/(?:assets|covers|brand)\/|^\/favicon\.ico$/;
 
@@ -318,10 +320,11 @@ export async function buildApp({ config = defaultConfig, logger, db, onRoute } =
     setHeaders(reply, filePath) {
       const name = path.relative(publicRoot, filePath).split(path.sep).join('/');
       // Fonts are named from inside the stylesheet, where there is no template
-      // to add a fingerprint. They need none: a typeface is replaced by a file
-      // with another name, never edited.
-      const keep = name.startsWith('fonts/') || assets.isCurrent(name, reply.request.query?.v);
-      reply.header('cache-control', assetCacheControl(keep, config));
+      // to add a fingerprint. They need none, in development either: a
+      // typeface is replaced by a file with another name, never edited.
+      if (name.startsWith('fonts/')) return reply.header('cache-control', KEEP_FOR_GOOD);
+      const current = assets.isCurrent(name, reply.request.query?.v);
+      return reply.header('cache-control', assetCacheControl(current, config));
     },
   });
 
@@ -628,9 +631,9 @@ function usableBrandIcon(db, config) {
  * not — a bookmark, a page saved before an update — is worth an hour,
  * after which the browser asks again.
  */
-function assetCacheControl(keep, config) {
+function assetCacheControl(isCurrent, config) {
   if (!config.isProduction) return 'no-cache';
-  return keep ? 'public, max-age=31536000, immutable' : 'public, max-age=3600';
+  return isCurrent ? KEEP_FOR_GOOD : 'public, max-age=3600';
 }
 
 /**
