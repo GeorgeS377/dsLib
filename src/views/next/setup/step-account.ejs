@@ -23,20 +23,20 @@
 
   <div>
     <label class="field__label" for="setup-username"><%= t('setup.account.username') %></label>
-    <span class="field__hint"><%= t('setup.account.usernameHint') %></span>
+    <span class="field__hint" id="setup-username-hint"><%= t('setup.account.usernameHint') %></span>
     <input type="text" id="setup-username" name="username" required autofocus
            autocomplete="username" autocapitalize="none" spellcheck="false"
            maxlength="60" placeholder="maria" value="<%= values.username %>"
-           <% if (errors.username) { %>aria-invalid="true"<% } %>>
-    <%- include('../partials/field-error', { code: errors.username, t: t, hasT: hasT }) %>
+           <%- fieldState('setup-username', { error: errors.username, hint: true }) %>>
+    <%- include('../partials/field-error', { id: 'setup-username', code: errors.username, t: t, hasT: hasT }) %>
   </div>
 
   <div>
     <label class="field__label" for="setup-display-name"><%= t('setup.account.displayName') %></label>
     <input type="text" id="setup-display-name" name="display_name" required
            maxlength="200" placeholder="Μαρία" value="<%= values.display_name %>"
-           <% if (errors.display_name) { %>aria-invalid="true"<% } %>>
-    <%- include('../partials/field-error', { code: errors.display_name, t: t, hasT: hasT }) %>
+           <%- fieldState('setup-display-name', { error: errors.display_name }) %>>
+    <%- include('../partials/field-error', { id: 'setup-display-name', code: errors.display_name, t: t, hasT: hasT }) %>
   </div>
 
   <%#
@@ -46,12 +46,12 @@
   -%>
   <div>
     <label class="field__label" for="setup-password"><%= t('setup.account.password') %></label>
-    <span class="field__hint"><%= t('setup.account.passwordHint', { count: minPasswordLength, n: minPasswordLength }) %></span>
+    <span class="field__hint" id="setup-password-hint"><%= t('setup.account.passwordHint', { count: minPasswordLength, n: minPasswordLength }) %></span>
     <input type="password" data-reveal id="setup-password" name="password" required
            autocomplete="new-password"
-           <% if (errors.password) { %>aria-invalid="true"<% } %>>
+           <%- fieldState('setup-password', { error: errors.password, hint: true }) %>>
     <%- include('../partials/reveal') %>
-    <%- include('../partials/field-error', { code: errors.password, t: t, hasT: hasT }) %>
+    <%- include('../partials/field-error', { id: 'setup-password', code: errors.password, t: t, hasT: hasT }) %>
   </div>
 
   <div>
@@ -60,8 +60,8 @@
     </label>
     <input type="password" id="setup-password-confirm" name="password_confirm" required
            autocomplete="new-password"
-           <% if (errors.password_confirm) { %>aria-invalid="true"<% } %>>
-    <%- include('../partials/field-error', { code: errors.password_confirm, t: t, hasT: hasT }) %>
+           <%- fieldState('setup-password-confirm', { error: errors.password_confirm }) %>>
+    <%- include('../partials/field-error', { id: 'setup-password-confirm', code: errors.password_confirm, t: t, hasT: hasT }) %>
   </div>
 
   <div class="btn-row setup__actions">

@@ -54,7 +54,7 @@ sudo -u dslib npm ci --omit=dev
 
 ```bash
 sudo -u dslib cp .env.example .env
-sudo -u dslib nano .env          # see the table above
+sudo -u dslib nano .env          # every setting is explained in the file
 sudo chmod 600 .env              # the session secret lives here
 ```
 
@@ -192,8 +192,6 @@ account they made.
 
 ---
 
----
-
 ## Setting it up in the browser
 
 What the teacher sees, so you can talk them through it over the phone. Three
@@ -282,6 +280,11 @@ systemctl status dslib
 curl -s "localhost:$(grep -oP '^PORT=\K.*' .env || echo 3000)/healthz"
 ```
 
+> **If your Nginx site was installed before December 2026**, generate it again
+> with `npm run deploy:config` and compare. Older ones set `Cache-Control` a
+> second time for `/assets/` and `/covers/`, and refused photos the application
+> would have explained.
+
 Migrations are applied automatically at startup, so the application can never
 run against an out-of-date schema. If a migration fails the process exits with
 the reason rather than starting in a broken state — see
@@ -289,12 +292,11 @@ the reason rather than starting in a broken state — see
 
 ---
 
----
-
 ## Backup and restore
 
-Two things need backing up: the database (`data/library.db`) and the uploaded
-cover images (`data/uploads/covers/`). `scripts/backup.sh` does both.
+Three things need backing up: the database (`data/library.db`), the cover
+images (`data/uploads/covers/`) and the library's own icon
+(`data/uploads/icons/`). `scripts/backup.sh` does all of them.
 
 ### Taking a backup
 
@@ -310,8 +312,8 @@ write and produce a backup that only fails on the day you need it. Every
 backup is integrity-checked immediately, and written mode `0600` because it
 contains borrower names.
 
-Each backup directory holds `library.db`, `covers/`, and a `MANIFEST.txt`
-recording when it was taken and which migrations it contains.
+Each backup directory holds `library.db`, `covers/`, `icons/`, and a
+`MANIFEST.txt` recording when it was taken and which migrations it contains.
 
 ### Restoring
 
@@ -323,8 +325,11 @@ sudo systemctl start dslib
 
 The restore script refuses a backup that fails its integrity check, moves the
 current data aside into `backups/pre-restore-<timestamp>/` rather than
-deleting it — so a mistaken restore is itself reversible — and applies any
+deleting it, and applies any
 migrations the restored database predates.
+
+What it moved aside is a backup like any other, so a mistaken restore is undone
+by restoring that directory.
 
 Add `--yes` to skip the confirmation prompt (for use in a script).
 
@@ -379,8 +384,6 @@ sudo systemctl reload nginx
 
 ---
 
----
-
 ## Database migrations
 
 Migrations are plain `.sql` files in `src/db/migrations/`, named
@@ -400,10 +403,8 @@ Two rules:
 2. **Take a backup before applying a migration to real data.** The update
    procedure above does this for you.
 
-Adding one: create `src/db/migrations/003_whatever.sql`, write forward-only
-SQL, run `npm test`, then `npm run migrate`.
-
----
+Adding one: create a file in `src/db/migrations/` with the next number, write
+forward-only SQL, run `npm test`, then `npm run migrate`.
 
 ---
 
@@ -444,8 +445,7 @@ matches the same way the public catalogue does.
 
 **A book shows as unavailable but is on the shelf.**
 Either its copy's status is not `available` (check the copies page), or a loan
-was never closed. The dashboard's on-loan count and
-`/staff/loans?status=open` will show which.
+was never closed. `/staff/loans?status=open` will show which.
 
 **`database is locked`.**
 Two processes are writing at once — usually a stray `npm run dev` alongside
@@ -460,8 +460,21 @@ The service account cannot write `data/`. Fix with
 **Cover uploads are rejected.**
 Only JPEG, PNG and WebP are accepted, verified by file content rather than by
 extension — an SVG or a renamed file is refused by design. The limit is
-`MAX_UPLOAD_BYTES` (2 MB by default); Nginx's `client_max_body_size` must be
-at least that.
+`MAX_UPLOAD_BYTES` (2 MB by default). If the librarian sees a bare "413" page
+instead of an explanation on the form, Nginx refused the file first: its
+`client_max_body_size` should be at least four times that. An image of more than
+30 megapixels is refused whatever its size in bytes.
+
+**A whole class gets "Πολλές προσπάθειες σε λίγη ώρα".**
+A school usually shares one public address, so the limit applies to all of them
+together. It is `RATE_LIMIT_PER_MINUTE` pages a minute (1200 by default); raise
+it in `.env` and restart. If it happens with only a few people online,
+`TRUST_PROXY` is probably off and the whole internet is sharing one allowance.
+
+**The site looks half-updated after an update.**
+It should not: stylesheets and scripts change address when their contents do.
+Check that the service was restarted, since the addresses are worked out at
+startup, and that nothing in the Nginx site adds a `Cache-Control` of its own.
 
 **The site is fine but shows no books.**
 The catalogue is empty, or every title is archived. `/staff/books` with the

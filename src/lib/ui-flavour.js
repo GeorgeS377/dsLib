@@ -60,9 +60,9 @@ export function resolveTemplate(flavour, template, { viewsRoot }) {
   return fs.existsSync(path.join(viewsRoot, withExtension)) ? candidate : template;
 }
 
-/** The stylesheet a flavour is drawn with. */
+/** The stylesheet a flavour is drawn with, as a path under src/public. */
 export function stylesheetFor(flavour) {
-  return flavour === 'next' ? '/assets/css/next.css' : '/assets/css/app.css';
+  return flavour === 'next' ? 'css/next.css' : 'css/app.css';
 }
 
 // --------------------------------------------------------- catalogue view

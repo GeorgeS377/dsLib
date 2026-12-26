@@ -1,0 +1,14 @@
+<%#
+  How many copies can be taken home right now.
+
+  Three states and three wordings, because "0 of 0 available" reads as a fault
+  rather than as a title whose copies have not been entered yet.
+
+  Expects: t, available, total.
+-%>
+<% if (total === 0) { %>
+  <span class="pill pill--quiet"><%= t('book.noCopiesShort') %></span>
+<% } else { %>
+  <span class="pill <%= available > 0 ? '' : 'pill--warn' %>"><%= t('book.availableCount', {
+    available: available, total: total, count: total }) %></span>
+<% } %>

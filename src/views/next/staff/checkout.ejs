@@ -65,9 +65,9 @@
       <div class="list">
         <% selected.forEach(function (copy) { %>
           <div class="list__item">
-            <span class="cover" aria-hidden="true">
-              <%- include('../../partials/icon', { name: 'shelf', size: 18 }) %>
-            </span>
+            <%- include('../partials/cover', { size: 'row', book: {
+                id: copy.book_id, title: copy.book_title,
+                cover_path: copy.cover_path, cover_thumb_path: copy.cover_thumb_path } }) %>
             <div class="list__grow">
               <a class="list__title list__link" href="/staff/books/<%= copy.book_id %>"><%= copy.book_title %></a>
               <div class="list__meta">
@@ -75,6 +75,7 @@
                 <% if (copy.shelf_location) { %> · <%= copy.shelf_location %><% } %>
               </div>
             </div>
+            <div class="list__end">
             <% if (copy.open_loan) { %>
               <span class="pill pill--warn"><%= t('status.on_loan') %></span>
             <% } else if (copy.is_available) { %>
@@ -84,18 +85,19 @@
             <% } %>
             <a class="small" href="<%= selectionUrl({
                  copy: selectedIds.filter(function (id) { return id !== copy.id; }) }) %>">
-              <%= t('staff.loans.removeCopy') %>
+              <%= t('staff.loans.removeCopy') %><span class="visually-hidden">: <%= copy.book_title %></span>
             </a>
+            </div>
           </div>
 
           <%# A copy that cannot go out says so next to itself, and offers the
               return rather than a refusal after the fact. -%>
           <% if (copy.open_loan) { %>
-            <div class="flash flash--warning flush-top" role="status" >
+            <div class="flash flash--warning flush-top" role="status">
               <span>
                 <%= t('staff.loans.error.already_on_loan') %>
                 <%= copy.open_loan.borrower_name %><% if (copy.open_loan.school_class) { %> (<%= copy.open_loan.school_class %>)<% } %>,
-                <%= t('staff.loan.due') %> <%= copy.open_loan.due_at.slice(0, 10) %>
+                <%= t('staff.loan.due') %> <%= formatDate(copy.open_loan.due_at) %>
               </span>
               <form method="post" action="/staff/loans/checkin" class="push">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -104,7 +106,7 @@
               </form>
             </div>
           <% } else if (!copy.is_available) { %>
-            <div class="flash flash--error flush-top" role="alert" >
+            <div class="flash flash--error flush-top" role="alert">
               <span><%= t('staff.loans.error.copy_not_available') %></span>
             </div>
           <% } %>
@@ -144,13 +146,13 @@
 
             <div>
               <label class="field__label" for="new_borrower_name"><%= t('staff.borrowers.name') %></label>
-              <span class="field__hint"><%= t('staff.loans.borrowerSuggestHint') %></span>
+              <span class="field__hint" id="new_borrower_name-hint"><%= t('staff.loans.borrowerSuggestHint') %></span>
               <input type="text" id="new_borrower_name" name="new_borrower_name"
                      list="reader-options" data-suggest
                      data-suggest-fills="new_borrower_class"
                      value="<%= values.new_borrower_name %>" maxlength="200" autocomplete="off"
-                     <%- errors.new_borrower_name || errors.borrower_id ? 'aria-invalid="true"' : '' %>>
-              <%- include('../partials/field-error', { hasT: hasT, code: errors.new_borrower_name, t: t }) %>
+                     <%- fieldState('new_borrower_name', { error: errors.new_borrower_name || errors.borrower_id, hint: true }) %>>
+              <%- include('../partials/field-error', { id: 'new_borrower_name', hasT: hasT, code: errors.new_borrower_name, t: t }) %>
               <% if (errors.borrower_id) { %>
                 <span class="field__error"><%= t('staff.loans.error.' + errors.borrower_id) %></span>
               <% } %>
@@ -182,8 +184,8 @@
 
           <div>
             <label class="field__label" for="due_date"><%= t('staff.loans.dueDate') %></label>
-            <span class="field__hint"><%= t('staff.loans.dueDateHint', { days: defaultLoanDays, count: defaultLoanDays }) %></span>
-            <input type="date" id="due_date" name="due_date" value="<%= values.due_date %>">
+            <span class="field__hint" id="due_date-hint"><%= t('staff.loans.dueDateHint', { days: defaultLoanDays, count: defaultLoanDays }) %></span>
+            <input type="date" id="due_date" aria-describedby="due_date-hint" name="due_date" value="<%= values.due_date %>">
             <%- include('../partials/field-error', { hasT: hasT, code: errors.due_date, t: t }) %>
           </div>
 
@@ -211,15 +213,15 @@
             copies filled the screen with rows that gave nothing to choose
             between. Add takes the next free one. -%>
         <h2 class="label"><%= t('staff.loans.matches') %></h2>
-        <div class="list mt-3">
+        <ul class="list list--plain mt-3" role="list">
           <% matches.forEach(function (match) { %>
             <% const free = match.available_ids.filter(function (id) {
                  return !selectedIds.includes(id);
                }); %>
-            <div class="list__item">
-              <span class="cover" aria-hidden="true">
-                <%- include('../../partials/icon', { name: 'shelf', size: 18 }) %>
-              </span>
+            <li class="list__item">
+              <%- include('../partials/cover', { size: 'row', book: {
+                id: match.book_id, title: match.book_title,
+                cover_path: match.cover_path, cover_thumb_path: match.cover_thumb_path } }) %>
               <div class="list__grow">
                 <a class="list__title list__link" href="/staff/books/<%= match.book_id %>"><%= match.book_title %></a>
                 <div class="list__meta">
@@ -230,21 +232,21 @@
                   <% } %>
                 </div>
               </div>
-              <span class="pill <%= match.available_count > 0 ? '' : 'pill--warn' %>">
-                <%= t('staff.loans.availableOf', {
-                      available: match.available_count, total: match.copy_count , count: match.copy_count}) %>
-              </span>
+              <div class="list__end">
+              <%- include('../partials/availability', { t: t, available: match.available_count, total: match.copy_count }) %>
               <% if (free.length > 0) { %>
                 <a class="btn btn--small"
-                   href="<%= selectionUrl({ copy: selectedIds.concat(free[0]) }) %>">
+                   href="<%= selectionUrl({ copy: selectedIds.concat(free[0]) }) %>"
+                   aria-label="<%= t('staff.loans.addCopy') %>: <%= match.book_title %>">
                   <%= t('staff.loans.addCopy') %>
                 </a>
               <% } else if (match.available_count > 0) { %>
-                <span class="small faint"><%= t('staff.loans.allSelected') %></span>
+                <span class="small muted"><%= t('staff.loans.allSelected') %></span>
               <% } %>
-            </div>
+              </div>
+            </li>
           <% }); %>
-        </div>
+        </ul>
       <% } %>
     </section>
   <% } %>

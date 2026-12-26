@@ -32,25 +32,19 @@
   // nothing above (a confirmation page, say) none of them does, which is
   // honest — the bar should not point at a page you are not on.
   const barLinks = navLinks.concat(settingsLink);
-
-  const initials = (staffUser && staffUser.display_name ? staffUser.display_name : '')
-    .split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
 -%>
 <html lang="<%= lang %>"<% if (theme === 'dark') { %> data-theme="dark"<% } %>>
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <%- include('../partials/head') %>
   <title><%= typeof title !== 'undefined' && title ? title + ' · ' + t('staff.area') : t('staff.area') %></title>
   <meta name="robots" content="noindex, nofollow">
-  <link rel="stylesheet" href="<%= stylesheet %>">
-  <%- include('../../partials/brand-head', { brandIcon: brandIcon }) %>
 </head>
 <body>
   <a class="skip-link" href="#main"><%= t('nav.skip') %></a>
 
   <%- include('../partials/topbar', {
         t: t, staffUser: staffUser, libraryName: libraryName, csrfToken: csrfToken,
-        links: barLinks, initials: initials, brandIcon: brandIcon }) %>
+        links: barLinks, brandIcon: brandIcon }) %>
 
   <main id="main">
     <div class="wrap stack-lg">
@@ -61,22 +55,15 @@
 
   <footer class="foot">
     <div class="wrap foot__inner">
-      <a href="/"><%= t('staff.viewPublicSite') %></a>
-      <a href="<%= themeUrl(theme === 'dark' ? 'light' : 'dark') %>">
-        <%= theme === 'dark' ? t('theme.switchToLight') : t('theme.switchToDark') %>
-      </a>
-      <% supportedLangs.forEach(function (code) { %>
-        <% if (code !== lang) { %>
-          <a href="<%= langUrl(code) %>"><%= t('lang.' + code) %></a>
-        <% } %>
-      <% }); %>
+      <a class="foot__link" href="/"><%= t('staff.viewPublicSite') %></a>
+      <%- include('../partials/preferences') %>
       <%# The way back. A footer link because this is a trial, not a feature. -%>
-      <a href="<%= uiUrl('classic') %>"><%= t('ui.toClassic') %></a>
+      <a class="foot__link" href="<%= uiUrl('classic') %>"><%= t('ui.toClassic') %></a>
     </div>
   </footer>
 
-  <%- include('../partials/bottom-nav', { t: t, links: navLinks }) %>
+  <%- include('../partials/bottom-nav', { t: t, links: navLinks, label: t('nav.menu'), compact: false }) %>
 
-  <script src="/assets/js/app.js" defer></script>
+  <script src="<%= asset('js/app.js') %>" defer></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 //
 // Borrower names appear on these pages. They are reachable only inside the
 // authenticated staff scope, and no public template reads the loan or borrower
-// tables — test/privacy.test.js asserts that.
+// tables — test/circulation.test.js asserts that.
 import { logAction } from '../../db/queries/audit.js';
 import {
   findOrCreateBorrower,
@@ -228,8 +228,11 @@ export default async function staffLoanRoutes(app) {
   // barcode was a third place to start the same thing, and the emptiest.
   //
   // The route stays because the first interface still has that page and still
-  // links to it, and this branch does not change the first interface.
+  // links to it. The second has no template for it, so an old bookmark opened
+  // there drew the first one's markup with no stylesheet to match; it goes to
+  // the search instead, where a barcode works too.
   app.get('/staff/loans/checkin', async (request, reply) => {
+    if (request.uiFlavour === 'next') return reply.redirect('/staff', 302);
     const barcode = typeof request.query?.barcode === 'string' ? request.query.barcode : '';
     return reply.renderStaff('staff/checkin', {
       title: reply.locals.t('staff.loans.checkin'),

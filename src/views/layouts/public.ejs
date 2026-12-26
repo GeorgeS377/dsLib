@@ -10,7 +10,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= typeof title !== 'undefined' && title ? title + ' · ' + libraryName : libraryName %></title>
   <meta name="description" content="<%= typeof metaDescription !== 'undefined' ? metaDescription : t('footer.catalogue') %>">
-  <link rel="stylesheet" href="/assets/css/app.css">
+  <link rel="stylesheet" href="<%= asset('css/app.css') %>">
   <%- include('../partials/brand-head', { brandIcon: brandIcon }) %>
 </head>
 <body>
@@ -78,6 +78,6 @@
   </footer>
 
   <%# Progressive enhancement only — every page works without this file. -%>
-  <script src="/assets/js/app.js" defer></script>
+  <script src="<%= asset('js/app.js') %>" defer></script>
 </body>
 </html>

@@ -6,39 +6,26 @@
   which section each of those lives in; a search box does not. So the home
   asks what they are looking for, and the actions hang off the answer.
 
-  The route behind this page still computes the dashboard figures — it is the
-  first interface's route, unchanged — and this template simply does not use
-  them. That is deliberate: no route branches on which interface is showing.
+  Under it, what is waiting: the loans that are late, longest first, each with
+  the way to close it. That is the one job at this desk nobody walks up and
+  asks for. The figures come last and stay small — they are for looking at,
+  not for working from.
 -%>
 <div class="stack-lg">
 
   <section>
     <h1><%= t('staff.search.start') %></h1>
-    <form class="search search--wide mt-4" method="get" action="/staff/search" role="search"
- >
+    <form class="search search--lead mt-4" method="get" action="/staff/search" role="search">
       <label class="visually-hidden" for="q"><%= t('staff.search.label') %></label>
       <input type="search" id="q" name="q" autocomplete="off" autofocus
              placeholder="<%= t('staff.search.label') %>">
-      <button class="btn" type="submit">
-        <%- include('../../partials/icon', { name: 'search', size: 17 }) %>
-        <%= t('common.search') %>
+      <button class="btn" type="submit" aria-label="<%= t('common.search') %>">
+        <%- include('../../partials/icon', { name: 'search', size: 18 }) %>
+        <span class="btn__label"><%= t('common.search') %></span>
       </button>
     </form>
     <p class="field__hint mt-2"><%= t('staff.search.startHint') %></p>
   </section>
-
-  <%# The one thing worth interrupting for. Shown only when something is
-      actually late, so it means something when it appears. -%>
-  <% if (stats.overdue > 0) { %>
-    <div class="flash flash--warning" role="status">
-      <%- include('../../partials/icon', { name: 'warning', size: 18 }) %>
-      <span>
-        <%= t('staff.dashboard.overdueCount', { count: stats.overdue }) %>
-        <%# The stop is outside the link, so it is not underlined with it. -%>
-        <a href="/staff/loans?status=overdue"><%= t('staff.dashboard.overdueSee', { count: stats.overdue }) %></a>.
-      </span>
-    </div>
-  <% } %>
 
   <section>
     <h2 class="label"><%= t('staff.dashboard.quick') %></h2>
@@ -56,6 +43,56 @@
         <%= t('staff.nav.books') %>
       </a>
     </div>
+  </section>
+
+  <%# Shown only when something is actually late, so it means something when
+      it appears. -%>
+  <% if (stats.overdue > 0) { %>
+    <section>
+      <div class="panel__head">
+        <h2><%= t('staff.dashboard.overdue') %></h2>
+        <a class="small" href="/staff/loans?status=overdue"><%= t('staff.dashboard.overdueAll', { count: stats.overdue }) %></a>
+      </div>
+      <ul class="list list--plain mt-3" role="list">
+        <% overdue.forEach(function (loan) { %>
+          <li class="list__item">
+            <span class="initials" aria-hidden="true"><%= initials(loan.borrower_name) %></span>
+            <div class="list__grow">
+              <a class="list__title list__link" href="/staff/borrowers/<%= loan.borrower_id %>"><%= loan.borrower_name %></a>
+              <span class="list__meta"><% if (loan.borrower_class) { %><%= loan.borrower_class %>, <% } %><%= loan.book_title %></span>
+            </div>
+            <div class="list__end">
+              <span class="pill pill--warn"><%= t('staff.loans.daysLate', { count: daysLate(loan.due_at) }) %></span>
+              <form method="post" action="/staff/loans/checkin">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <input type="hidden" name="loan_id" value="<%= loan.id %>">
+                <input type="hidden" name="redirect_to" value="/staff">
+                <button class="btn btn--ghost btn--small" type="submit"
+                        aria-label="<%= t('staff.action.checkin') %>: <%= loan.book_title %>, <%= loan.borrower_name %>">
+                  <%= t('staff.action.checkin') %>
+                </button>
+              </form>
+            </div>
+          </li>
+        <% }); %>
+      </ul>
+    </section>
+  <% } %>
+
+  <section>
+    <h2 class="visually-hidden"><%= t('staff.dashboard.figures') %></h2>
+    <ul class="figures" role="list">
+      <li><a class="figures__item" href="/staff/loans">
+        <span><%= t('staff.stat.onLoan') %></span><span class="figures__number"><%= stats.copies_on_loan %></span></a></li>
+      <li><a class="figures__item <%= stats.overdue > 0 ? 'figures__item--late' : '' %>" href="/staff/loans?status=overdue">
+        <span><%= t('staff.stat.overdue') %></span><span class="figures__number"><%= stats.overdue %></span></a></li>
+      <li><span class="figures__item">
+        <span><%= t('staff.stat.available') %></span><span class="figures__number"><%= stats.copies_available %></span></span></li>
+      <li><a class="figures__item" href="/staff/books">
+        <span><%= t('staff.stat.titles') %></span><span class="figures__number"><%= stats.titles %></span></a></li>
+      <li><a class="figures__item" href="/staff/borrowers">
+        <span><%= t('staff.nav.borrowers') %></span><span class="figures__number"><%= stats.borrowers %></span></a></li>
+    </ul>
   </section>
 
 </div>

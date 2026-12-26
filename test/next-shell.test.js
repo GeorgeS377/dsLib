@@ -252,7 +252,7 @@ describe('every layout in the second interface', () => {
     for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.ejs'))) {
       const source = fs.readFileSync(path.join(dir, file), 'utf8');
       assert.ok(
-        source.includes('/assets/js/app.js'),
+        source.includes("asset('js/app.js')"),
         `${file} renders pages that cannot run any enhancement`,
       );
     }

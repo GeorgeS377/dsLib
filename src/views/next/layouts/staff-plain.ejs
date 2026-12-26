@@ -10,14 +10,11 @@
 -%>
 <html lang="<%= lang %>"<% if (theme === 'dark') { %> data-theme="dark"<% } %>>
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <%- include('../partials/head') %>
   <%# The library's name here too: the tab for a page nobody has signed in
       on should not be headed with the name of the office behind it. -%>
   <title><%= typeof title !== 'undefined' && title ? title + ' · ' : '' %><%= libraryName %></title>
   <meta name="robots" content="noindex, nofollow">
-  <link rel="stylesheet" href="<%= stylesheet %>">
-  <%- include('../../partials/brand-head', { brandIcon: brandIcon }) %>
 </head>
 <body>
   <a class="skip-link" href="#main"><%= t('nav.skip') %></a>
@@ -36,7 +33,7 @@
       <% if (typeof setupStep !== 'undefined') { %>
         <span class="bar__who faint"><%= t('setup.bar') %></span>
       <% } else { %>
-        <a class="bar__who plain" href="/" >
+        <a class="bar__who plain" href="/">
           <%- include('../../partials/icon', { name: 'chevron-left', size: 15 }) %>
           <%= t('staff.viewPublicSite') %>
         </a>
@@ -53,18 +50,11 @@
 
   <footer class="foot">
     <div class="wrap foot__inner">
-      <a href="<%= themeUrl(theme === 'dark' ? 'light' : 'dark') %>">
-        <%= theme === 'dark' ? t('theme.switchToLight') : t('theme.switchToDark') %>
-      </a>
-      <% supportedLangs.forEach(function (code) { %>
-        <% if (code !== lang) { %>
-          <a href="<%= langUrl(code) %>"><%= t('lang.' + code) %></a>
-        <% } %>
-      <% }); %>
+      <%- include('../partials/preferences') %>
     </div>
   </footer>
   <%# The sign-in page is enhanced too — the show-password control is wired
       up here. Without this tag it rendered and did nothing. -%>
-  <script src="/assets/js/app.js" defer></script>
+  <script src="<%= asset('js/app.js') %>" defer></script>
 </body>
 </html>

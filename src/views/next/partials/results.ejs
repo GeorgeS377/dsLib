@@ -5,36 +5,33 @@
   control that needs scripting — and the choice is remembered in a cookie, so
   it holds across pages.
 -%>
-<div class="row spread">
-  <p class="muted small" role="status">
+<div class="results__head">
+  <p class="muted small" role="status" data-live-count>
     <%= t('search.showing', { from: range.from, to: range.to, total: range.total }) %>
   </p>
   <%# The grid comes first because it is what you get by default: the order of
       the two buttons should match the order of the two states. -%>
-  <div class="row" role="group" aria-label="<%= t('search.view.label') %>">
-    <a class="btn btn--small <%= viewMode === 'grid' ? '' : 'btn--ghost' %>"
-       href="<%= viewUrl('grid') %>" data-live-link
-       <%- viewMode === 'grid' ? 'aria-current="true"' : '' %>>
-      <%= t('search.view.grid') %>
-    </a>
-    <a class="btn btn--small <%= viewMode === 'list' ? '' : 'btn--ghost' %>"
-       href="<%= viewUrl('list') %>" data-live-link
-       <%- viewMode === 'list' ? 'aria-current="true"' : '' %>>
-      <%= t('search.view.list') %>
-    </a>
+  <div class="segmented" role="group" aria-label="<%= t('search.view.label') %>">
+    <% ['grid', 'list'].forEach(function (mode) { %>
+      <a class="segmented__item" href="<%= viewUrl(mode) %>" data-live-link
+         <%- viewMode === mode ? 'aria-current="true"' : '' %>>
+        <%- include('../../partials/icon', { name: mode, size: 15 }) %>
+        <%= t('search.view.' + mode) %>
+      </a>
+    <% }); %>
   </div>
 </div>
 
 <% if (viewMode === 'grid') { %>
-  <ul class="book-grid mt-4">
+  <ul class="book-grid mt-4" role="list">
     <% results.rows.forEach(function (book) { %>
       <%- include('./book-tile', { book: book, t: t }) %>
     <% }); %>
   </ul>
 <% } else { %>
-  <div class="book-list list mt-4">
+  <ul class="book-list list list--plain mt-4" role="list">
     <% results.rows.forEach(function (book) { %>
       <%- include('./book-row', { book: book, t: t }) %>
     <% }); %>
-  </div>
+  </ul>
 <% } %>

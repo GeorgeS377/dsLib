@@ -1,22 +1,12 @@
 <%#
-  One title as a tile, for the grid. Worth switching to once the shelf has
-  covers; until then the row says more.
+  One title as a tile, for the grid. The cover is not a link, for the same
+  reason as in the row: the title carries it, stretched over the whole tile.
 -%>
 <li class="tile">
-  <%# Not a link, for the same reason as the row: the title carries it. -%>
-  <span class="tile__cover" aria-hidden="true">
-    <% if (book.cover_path) { %>
-      <img src="/covers/<%= book.cover_path %>" alt="" width="150" height="225" loading="lazy">
-    <% } else { %>
-      <%- include('../../partials/icon', { name: 'shelf', size: 28 }) %>
-    <% } %>
-  </span>
+  <%- include('./cover', { book: book, size: 'tile' }) %>
   <div class="tile__body">
     <a class="tile__title list__link" href="/books/<%= book.id %>"><%= book.title %></a>
     <% if (book.authors) { %><p class="tile__author"><%= book.authors %></p><% } %>
-    <span class="pill <%= book.copies_available > 0 ? '' : 'pill--warn' %>">
-      <%= t('book.availableCount', {
-            available: book.copies_available, total: book.copies_total , count: book.copies_total}) %>
-    </span>
+    <%- include('./availability', { t: t, available: book.copies_available, total: book.copies_total }) %>
   </div>
 </li>

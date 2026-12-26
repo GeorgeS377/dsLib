@@ -3,7 +3,7 @@
 
   <h1><%= t('staff.account.title') %></h1>
 
-  <dl class="detail-list">
+  <dl class="detail-list form-column">
     <dt><%= t('staff.account.username') %></dt>
     <dd class="mono"><%= staffUser.username %></dd>
     <dt><%= t('staff.field.personName') %></dt>
@@ -12,11 +12,11 @@
     <dd><%= t('staff.role.' + staffUser.role) %></dd>
     <% if (staffUser.last_login_at) { %>
       <dt><%= t('staff.account.lastLogin') %></dt>
-      <dd class="faint"><%= staffUser.last_login_at.slice(0, 16).replace('T', ' ') %></dd>
+      <dd><time datetime="<%= staffUser.last_login_at %>"><%= formatDate(staffUser.last_login_at) %></time></dd>
     <% } %>
   </dl>
 
-  <section class="panel">
+  <section class="panel form-column">
     <h2><%= t('staff.account.changePassword') %></h2>
 
     <form method="post" action="/staff/account/password">
@@ -26,40 +26,32 @@
         <label class="field__label" for="current_password"><%= t('staff.account.currentPassword') %></label>
         <input type="password" data-reveal id="current_password" name="current_password" required
                autocomplete="current-password"
-               <%- errors.current_password ? 'aria-invalid="true"' : '' %>>
+               <%- fieldState('current_password', { error: errors.current_password }) %>>
                <%- include('../partials/reveal') %>
-        <%- include('../partials/field-error', { hasT: hasT, code: errors.current_password, t: t }) %>
+        <%- include('../partials/field-error', { id: 'current_password', hasT: hasT, code: errors.current_password, t: t }) %>
       </div>
 
       <div>
         <label class="field__label" for="password"><%= t('staff.account.newPassword') %></label>
-        <span class="field__hint"><%= t('staff.account.passwordHint', { min: minPasswordLength }) %></span>
+        <span class="field__hint" id="password-hint"><%= t('staff.account.passwordHint', { min: minPasswordLength }) %></span>
         <input type="password" data-reveal id="password" name="password" required autocomplete="new-password"
-               <%- errors.password ? 'aria-invalid="true"' : '' %>>
+               <%- fieldState('password', { error: errors.password, hint: true }) %>>
                <%- include('../partials/reveal') %>
-        <%- include('../partials/field-error', { hasT: hasT, code: errors.password, t: t }) %>
+        <%- include('../partials/field-error', { id: 'password', hasT: hasT, code: errors.password, t: t }) %>
       </div>
 
       <div>
         <label class="field__label" for="password_confirm"><%= t('staff.account.confirmPassword') %></label>
         <input type="password" data-reveal id="password_confirm" name="password_confirm" required
                autocomplete="new-password"
-               <%- errors.password_confirm ? 'aria-invalid="true"' : '' %>>
+               <%- fieldState('password_confirm', { error: errors.password_confirm }) %>>
                <%- include('../partials/reveal') %>
-        <%- include('../partials/field-error', { hasT: hasT, code: errors.password_confirm, t: t }) %>
+        <%- include('../partials/field-error', { id: 'password_confirm', hasT: hasT, code: errors.password_confirm, t: t }) %>
       </div>
 
       <%# The heading above already says what this does. -%>
       <button class="btn" type="submit"><%= t('common.save') %></button>
     </form>
-  </section>
-
-  <section>
-    <h2 class="label"><%= t('staff.nav.settings') %></h2>
-    <div class="btn-row mt-3">
-      <a class="btn btn--ghost" href="/staff/categories"><%= t('staff.nav.categories') %></a>
-      <a class="btn btn--ghost" href="/staff/authors"><%= t('staff.nav.authors') %></a>
-    </div>
   </section>
 
 </div>

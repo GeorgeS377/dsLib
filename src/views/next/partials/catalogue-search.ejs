@@ -1,0 +1,10 @@
+<%# The catalogue's search box. Expects t, query and action. -%>
+<form class="search search--lead" method="get" action="<%= action %>" role="search" data-live-search>
+  <label class="visually-hidden" for="q"><%= t('common.searchLabel') %></label>
+  <input type="search" id="q" name="q" value="<%= query.q || '' %>" enterkeyhint="search"
+         placeholder="<%= t('common.searchPlaceholder') %>" autocomplete="off">
+  <button class="btn" type="submit" aria-label="<%= t('common.search') %>">
+    <%- include('../../partials/icon', { name: 'search', size: 18 }) %>
+    <span class="btn__label"><%= t('common.search') %></span>
+  </button>
+</form>

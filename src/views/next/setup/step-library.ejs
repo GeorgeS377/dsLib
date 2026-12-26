@@ -26,9 +26,9 @@
        data-cropper-width="200" data-cropper-height="200">
     <div class="setup__tile setup__tile--image" data-cropper-current>
       <% if (brandIcon) { %>
-        <img src="/brand/<%= brandIcon.replace(/\.png$/, '') %>-512.png" alt="">
+        <img src="/brand/<%= brandIcon.replace(/\.png$/, '') %>-180.png" alt="">
       <% } else { %>
-        <img src="/assets/default-icon-512.png" alt="">
+        <img src="<%= asset('default-icon-180.png') %>" alt="">
       <% } %>
     </div>
 
@@ -76,8 +76,8 @@
            maxlength="120"
            placeholder="<%= t('setup.library.namePlaceholder') %>"
            value="<%= name %>"
-           <% if (nameError) { %>aria-invalid="true"<% } %>>
-    <%- include('../partials/field-error', { code: nameError, t: t, hasT: hasT }) %>
+           <%- fieldState('library-name', { error: nameError }) %>>
+    <%- include('../partials/field-error', { id: 'library-name', code: nameError, t: t, hasT: hasT }) %>
   </div>
 
   <div class="btn-row setup__actions">

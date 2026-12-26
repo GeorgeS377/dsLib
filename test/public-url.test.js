@@ -96,8 +96,21 @@ describe('the generated Nginx site', () => {
 
   it('proxies every location to that one port', () => {
     const ports = [...conf.matchAll(/proxy_pass http:\/\/127\.0\.0\.1:(\d+)/g)].map((m) => m[1]);
-    assert.ok(ports.length >= 4, `only ${ports.length} proxy_pass lines`);
+    // Signing in, everything else, and the health check that ships commented out.
+    assert.ok(ports.length >= 3, `only ${ports.length} proxy_pass lines`);
     assert.deepEqual([...new Set(ports)], ['4100']);
+  });
+
+  it('leaves caching to the application, which already says it', () => {
+    // Both of them said it once, so every stylesheet was sent with two
+    // Cache-Control headers that disagreed.
+    assert.ok(!/add_header\s+Cache-Control/.test(conf));
+  });
+
+  it('lets through a photo the application would rather refuse itself', () => {
+    const [, megabytes] = conf.match(/client_max_body_size (\d+)m;/);
+    const { maxUploadBytes } = loadConfig({ NODE_ENV: 'development' });
+    assert.ok(Number(megabytes) * 1024 * 1024 > maxUploadBytes * 4);
   });
 
   it('names the real domain in server_name and the certificate paths', () => {

@@ -5,33 +5,24 @@
   "Ανακοινώσεις" on every visit teaches people to stop reading it.
 -%>
 <% if (announcements && announcements.length > 0) { %>
-  <section class="panel announce">
-    <h2 class="label"><%= t('home.announcements') %></h2>
-    <ul class="stack list--plain mt-3">
+  <section class="announce" aria-labelledby="announce-title">
+    <h2 class="label" id="announce-title"><%= t('home.announcements') %></h2>
+    <ul class="announce__list" role="list">
       <% announcements.forEach(function (item) { %>
         <li class="announce__item">
-          <%# The mark is centred against the notice and given a tile of its
-              own: loose beside the text at 16px it read as a stray glyph. -%>
-          <span class="announce__mark" aria-hidden="true">
-            <%- include('../../partials/icon', { name: 'tag', size: 17 }) %>
-          </span>
-          <div class="announce__body">
-            <p class="announce__title"><%= item.title %></p>
-            <% if (item.body) { %><p class="muted small"><%= item.body %></p><% } %>
-            <% if (item.link_url) { %>
-              <%# rel="noopener" on a new tab: the page being opened must not
-                  get a handle on this one. -%>
-              <p class="small mt-1">
-                <a href="<%= item.link_url %>"
-                   <% if (item.link_new_tab) { %>target="_blank" rel="noopener noreferrer"<% } %>>
-                  <%= t('staff.announcements.openLink') %>
-                  <% if (item.link_new_tab) { %>
-                    <span class="visually-hidden"><%= t('staff.announcements.newTab') %></span>
-                  <% } %>
-                </a>
-              </p>
-            <% } %>
-          </div>
+          <h3 class="announce__title"><%= item.title %></h3>
+          <% if (item.body) { %><p class="announce__body"><%= item.body %></p><% } %>
+          <% if (item.link_url) { %>
+            <%# rel="noopener" on a new tab: the page being opened must not
+                get a handle on this one. -%>
+            <p class="small mt-2">
+              <a href="<%= item.link_url %>"
+                 <% if (item.link_new_tab) { %>target="_blank" rel="noopener noreferrer"<% } %>>
+                <%= t('staff.announcements.openLink') %><span class="visually-hidden">:
+                  <%= item.title %><% if (item.link_new_tab) { %>
+                    (<%= t('staff.announcements.newTab') %>)<% } %></span></a>
+            </p>
+          <% } %>
         </li>
       <% }); %>
     </ul>

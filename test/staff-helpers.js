@@ -46,22 +46,24 @@ export function csrfFrom(body) {
  * requests, plus a helper that submits forms with a valid CSRF token.
  *
  * @param {import('fastify').FastifyInstance} app
- * @param {{ username?: string, password?: string, ui?: string }} [credentials]
+ * @param {{ username?: string, password?: string, ui?: string, headers?: object }} [credentials]
  *   `ui` pins the interface for every request made through the returned
  *   helpers — for suites that are about one of the two specifically.
+ *   `headers` go on every request too, for a suite that runs as if behind the
+ *   proxy.
  */
 export async function login(
   app,
-  { username = 'maria', password = TEST_PASSWORD, ui = null } = {},
+  { username = 'maria', password = TEST_PASSWORD, ui = null, headers = {} } = {},
 ) {
-  const form = await app.inject({ method: 'GET', url: '/staff/login' });
+  const form = await app.inject({ method: 'GET', url: '/staff/login', headers });
   const token = csrfFrom(form.body);
   const cookies = cookieHeader(form);
 
   const response = await app.inject({
     method: 'POST',
     url: '/staff/login',
-    headers: { cookie: cookies, 'content-type': 'application/x-www-form-urlencoded' },
+    headers: { ...headers, cookie: cookies, 'content-type': 'application/x-www-form-urlencoded' },
     payload: new URLSearchParams({ _csrf: token, username, password }).toString(),
   });
 
@@ -75,7 +77,8 @@ export async function login(
     response,
 
     /** GET a staff page with the session attached. */
-    get: (url) => app.inject({ method: 'GET', url, headers: { cookie: session } }),
+    get: (url, extra = {}) =>
+      app.inject({ method: 'GET', url, headers: { ...headers, ...extra, cookie: session } }),
 
     /**
      * POST a form: fetches the page first to obtain a fresh CSRF token, then

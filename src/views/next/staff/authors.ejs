@@ -7,24 +7,34 @@
   <% if (authors.length === 0) { %>
     <div class="state"><h2 class="state__title"><%= t('staff.authors.empty') %></h2></div>
   <% } else { %>
-    <div class="list">
+    <ul class="list list--plain" role="list">
       <% authors.forEach(function (author) { %>
-        <div class="list__item">
+        <li class="list__item">
           <div class="list__grow">
             <a class="list__title list__link" href="/authors/<%= author.id %>"><%= author.name %></a>
           </div>
-          <span class="pill pill--quiet"><%= author.book_count %></span>
-          <a class="btn btn--ghost btn--small" href="/staff/authors/<%= author.id %>"><%= t('common.edit') %></a>
-          <% if (author.book_count === 0) { %>
-            <a class="small" href="/staff/authors/<%= author.id %>/delete"><%= t('common.delete') %></a>
-          <% } %>
-        </div>
+          <div class="list__end">
+            <span class="pill pill--quiet"><%= t('categories.bookCount', { count: author.book_count }) %></span>
+            <a class="btn btn--ghost btn--small" href="/staff/authors/<%= author.id %>#edit"
+               aria-label="<%= t('common.edit') %>: <%= author.name %>"><%= t('common.edit') %></a>
+            <% if (author.book_count === 0) { %>
+              <%# A form, not a link: there is no page to confirm on, because an
+                  author with no books is a name and nothing else. It was a
+                  link once, to an address that has never existed. -%>
+              <form method="post" action="/staff/authors/<%= author.id %>/delete">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="btn btn--quiet btn--small" type="submit"
+                        aria-label="<%= t('common.delete') %>: <%= author.name %>"><%= t('common.delete') %></button>
+              </form>
+            <% } %>
+          </div>
+        </li>
       <% }); %>
-    </div>
+    </ul>
   <% } %>
 
   <% if (editing) { %>
-    <section class="panel">
+    <section class="panel form-column" id="edit">
       <h2><%= t('common.edit') %></h2>
 
       <% if (errors.merge) { %>
@@ -45,8 +55,8 @@
         <div>
           <label class="field__label" for="author-name"><%= t('staff.field.name') %></label>
           <input type="text" id="author-name" name="name" value="<%= values.name %>" required
-                 maxlength="200" <%- errors.name ? 'aria-invalid="true"' : '' %>>
-          <%- include('../partials/field-error', { hasT: hasT, code: errors.name, t: t }) %>
+                 maxlength="200" <%- fieldState('author-name', { error: errors.name }) %>>
+          <%- include('../partials/field-error', { id: 'author-name', hasT: hasT, code: errors.name, t: t }) %>
         </div>
         <div class="btn-row">
           <button class="btn" type="submit"><%= t('common.save') %></button>

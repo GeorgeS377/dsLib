@@ -17,11 +17,11 @@
     <button class="btn btn--ghost" type="submit"><%= t('common.search') %></button>
   </form>
 
-  <nav class="btn-row" aria-label="<%= t('common.filters') %>">
-    <a class="btn btn--small <%= query.archived ? 'btn--ghost' : '' %>"
+  <nav class="segmented" aria-label="<%= t('common.filters') %>">
+    <a class="segmented__item"
        href="/staff/books<%= query.q ? '?q=' + encodeURIComponent(query.q) : '' %>"
        <%- query.archived ? '' : 'aria-current="page"' %>><%= t('staff.books.showActive') %></a>
-    <a class="btn btn--small <%= query.archived ? '' : 'btn--ghost' %>"
+    <a class="segmented__item"
        href="/staff/books?archived=1<%= query.q ? '&q=' + encodeURIComponent(query.q) : '' %>"
        <%- query.archived ? 'aria-current="page"' : '' %>><%= t('staff.books.showArchived') %></a>
   </nav>
@@ -37,35 +37,27 @@
         <%= t('search.showing', { from: range.from, to: range.to, total: range.total }) %>
       </p>
 
-      <div class="list mt-3">
+      <ul class="list list--plain mt-3" role="list">
         <% results.rows.forEach(function (book) { %>
-          <div class="list__item">
-            <span class="cover" aria-hidden="true">
-              <% if (book.cover_path) { %>
-                <img src="/covers/<%= book.cover_path %>" alt="" width="36" height="50">
-              <% } else { %>
-                <%- include('../../partials/icon', { name: 'shelf', size: 18 }) %>
-              <% } %>
-            </span>
+          <li class="list__item">
+            <%- include('../partials/cover', { book: book, size: 'row' }) %>
             <div class="list__grow">
               <a class="list__title list__link" href="/staff/books/<%= book.id %>"><%= book.title %></a>
               <div class="list__meta">
                 <% if (book.authors) { %><%= book.authors %><% } %>
-                <% if (book.archived_at) { %>
-                  · <span class="pill pill--quiet"><%= t('staff.book.archived') %></span>
-                <% } %>
               </div>
             </div>
-            <span class="pill <%= book.copies_available > 0 ? '' : 'pill--warn' %>">
-              <%= t('staff.loans.availableOf', {
-                    available: book.copies_available, total: book.copies_total , count: book.copies_total}) %>
-            </span>
-            <a class="btn btn--ghost btn--small" href="/staff/books/<%= book.id %>/copies">
+            <div class="list__end">
+              <% if (book.archived_at) { %><span class="pill pill--quiet"><%= t('staff.book.archived') %></span><% } %>
+              <%- include('../partials/availability', { t: t, available: book.copies_available, total: book.copies_total }) %>
+            <a class="btn btn--ghost btn--small" href="/staff/books/<%= book.id %>/copies"
+               aria-label="<%= t('staff.book.copies') %>: <%= book.title %>">
               <%= t('staff.book.copies') %>
             </a>
-          </div>
+            </div>
+          </li>
         <% }); %>
-      </div>
+      </ul>
     </section>
 
     <%- include('../partials/pagination', {

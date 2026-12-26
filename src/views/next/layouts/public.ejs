@@ -7,23 +7,30 @@
   repaints after first paint and flashes the light palette at someone who
   chose dark.
 
-  The bar holds the library name, the catalogue search, and the way in for
-  staff. Language and theme sit in the footer — on a phone the bar has room
-  for the name and one link, and the search matters more than either.
+  The bar holds the library name, the three ways into the catalogue, and the
+  way in for staff. On a phone the three move to a bar at the bottom, the same
+  as in the staff area — they used to be in the footer there, under every
+  result on the page. Language and theme are always in the footer.
+-%>
+<%
+  const path = currentPath.split('?')[0];
+  // The front page and /books are both the catalogue.
+  const navLinks = [
+    { href: '/books', label: t('nav.catalogue'), icon: 'book', current: path === '/' || path.startsWith('/books') },
+    { href: '/categories', label: t('nav.categories'), icon: 'tag', current: path.startsWith('/categories') },
+    { href: '/authors', label: t('nav.authors'), icon: 'user', current: path.startsWith('/authors') },
+  ];
 -%>
 <html lang="<%= lang %>"<% if (theme === 'dark') { %> data-theme="dark"<% } %>>
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <%- include('../partials/head') %>
   <title><%= typeof title !== 'undefined' && title ? title + ' · ' + libraryName : libraryName %></title>
-  <meta name="description" content="<%= typeof metaDescription !== 'undefined' ? metaDescription : t('footer.catalogue') %>">
-  <link rel="stylesheet" href="<%= stylesheet %>">
-  <%- include('../../partials/brand-head', { brandIcon: brandIcon }) %>
+  <meta name="description" content="<%= typeof metaDescription !== 'undefined' && metaDescription ? metaDescription : t('footer.catalogue') %>">
 </head>
 <body>
   <a class="skip-link" href="#main"><%= t('nav.skip') %></a>
 
-  <header class="bar">
+  <header class="bar bar--public">
     <div class="wrap bar__inner">
       <a class="bar__brand" href="/">
         <%- include('../partials/brand-mark', { brandIcon: brandIcon }) %>
@@ -31,16 +38,14 @@
       </a>
 
       <nav class="bar__links" aria-label="<%= t('nav.browseBy') %>">
-        <a class="bar__link" href="/books"
-           <%- currentPath.split('?')[0] === '/books' ? 'aria-current="page"' : '' %>><%= t('nav.catalogue') %></a>
-        <a class="bar__link" href="/categories"
-           <%- currentPath.startsWith('/categories') ? 'aria-current="page"' : '' %>><%= t('nav.categories') %></a>
-        <a class="bar__link" href="/authors"
-           <%- currentPath.startsWith('/authors') ? 'aria-current="page"' : '' %>><%= t('nav.authors') %></a>
+        <% navLinks.forEach(function (link) { %>
+          <a class="bar__link" href="<%= link.href %>"
+             <%- link.current ? 'aria-current="page"' : '' %>><%= link.label %></a>
+        <% }); %>
       </nav>
 
       <div class="bar__who">
-        <a class="bar__out link-ink" href="/staff/login" >
+        <a class="bar__out link-ink" href="/staff/login">
           <%- include('../../partials/icon', { name: 'login', size: 15 }) %>
           <%= t('nav.staff') %>
         </a>
@@ -57,24 +62,16 @@
 
   <footer class="foot">
     <div class="wrap foot__inner">
-      <a href="/books"><%= t('nav.catalogue') %></a>
-      <a href="/categories"><%= t('nav.categories') %></a>
-      <a href="/authors"><%= t('nav.authors') %></a>
-      <a href="<%= themeUrl(theme === 'dark' ? 'light' : 'dark') %>">
-        <%= theme === 'dark' ? t('theme.switchToLight') : t('theme.switchToDark') %>
-      </a>
-      <% supportedLangs.forEach(function (code) { %>
-        <% if (code !== lang) { %>
-          <a href="<%= langUrl(code) %>"><%= t('lang.' + code) %></a>
-        <% } %>
-      <% }); %>
+      <span class="foot__name"><%= libraryName %></span>
+      <%- include('../partials/preferences') %>
       <%# The way back. A footer link because this is a trial, not a feature. -%>
-      <a href="<%= uiUrl('classic') %>"><%= t('ui.toClassic') %></a>
-      <span class="foot__spacer faint"><%= libraryName %></span>
+      <a class="foot__link" href="<%= uiUrl('classic') %>"><%= t('ui.toClassic') %></a>
     </div>
   </footer>
 
+  <%- include('../partials/bottom-nav', { t: t, links: navLinks, label: t('nav.browseBy'), compact: true }) %>
+
   <%# Progressive enhancement only — every page here works without it. -%>
-  <script src="/assets/js/app.js" defer></script>
+  <script src="<%= asset('js/app.js') %>" defer></script>
 </body>
 </html>

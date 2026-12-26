@@ -1,6 +1,6 @@
 // Catalogue, copy and circulation queries.
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { after, before, describe, it } from 'node:test';
 import {
   archiveBook,
   createBook,
@@ -845,5 +845,47 @@ describe('audit log', () => {
     logAction(db, { action: 'x', detail: { note: 'α'.repeat(500) } });
     assert.ok(recentAuditEntries(db)[0].detail.length < 400);
     db.close();
+  });
+});
+
+describe('best match first', () => {
+  let db;
+  const add = (title, authorNames = []) => createBook(db, { title, authorNames });
+  const search = (q, options = {}) => listBooks(db, { q, ...options }).rows.map((row) => row.title);
+
+  before(() => {
+    db = makeTestDb();
+    add('Είκοσι Χιλιάδες Λεύγες');
+    add('Ανάλυση της Ιλιάδας');
+    add('Ιλιάδα για παιδιά');
+    add('Ιλιάδα');
+    add('Άξιον Εστί', ['Οδυσσέας Ελύτης']);
+    add('Οδύσσεια', ['Όμηρος']);
+  });
+  after(() => db.close());
+
+  it('puts the title itself above titles that merely contain it', () => {
+    assert.deepEqual(search('ιλιάδα'), ['Ιλιάδα', 'Ιλιάδα για παιδιά', 'Ανάλυση της Ιλιάδας']);
+    assert.equal(search('ιλιαδ').at(-1), 'Είκοσι Χιλιάδες Λεύγες');
+  });
+
+  it('puts a word of the title above a word of the author', () => {
+    assert.deepEqual(search('οδυσ'), ['Οδύσσεια', 'Άξιον Εστί']);
+  });
+
+  it('gives way to an order somebody chose', () => {
+    assert.equal(search('ιλιαδ', { sort: 'title' })[0], 'Ανάλυση της Ιλιάδας');
+  });
+
+  it('means nothing without a search, and falls back to the title', () => {
+    assert.deepEqual(
+      listBooks(db, { sort: 'relevance' }).rows.map((row) => row.title),
+      listBooks(db, {}).rows.map((row) => row.title),
+    );
+  });
+
+  it('pages through every match exactly once', () => {
+    const paged = [1, 2, 3, 4].flatMap((page) => search('ιλιαδ', { page, perPage: 1 }));
+    assert.deepEqual(paged, search('ιλιαδ'));
   });
 });

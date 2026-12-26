@@ -1,41 +1,59 @@
-<%# Every author in the catalogue, searchable by name. -%>
+<%#
+  Every author in the catalogue, by letter.
+
+  The letters appear once there are enough names to be worth jumping through;
+  a short list under seven headings would be mostly headings.
+-%>
 <div class="stack-lg">
 
-  <div>
+  <div class="lead">
     <h1><%= t('authors.title') %></h1>
-    <p class="muted mt-2"><%= t('authors.lead') %></p>
+    <p class="muted"><%= t('authors.lead') %></p>
+    <form class="search" method="get" action="/authors" role="search">
+      <label class="visually-hidden" for="author-q"><%= t('authors.findByName') %></label>
+      <input type="search" id="author-q" name="q" value="<%= q || '' %>" enterkeyhint="search"
+             placeholder="<%= t('authors.findByName') %>" autocomplete="off">
+      <button class="btn btn--ghost" type="submit" aria-label="<%= t('common.search') %>">
+        <%- include('../../partials/icon', { name: 'search', size: 17 }) %>
+        <span class="btn__label"><%= t('common.search') %></span>
+      </button>
+    </form>
   </div>
 
-  <form class="search" method="get" action="/authors" role="search">
-    <label class="visually-hidden" for="author-q"><%= t('authors.findByName') %></label>
-    <input type="search" id="author-q" name="q" value="<%= q || '' %>"
-           placeholder="<%= t('authors.findByName') %>" autocomplete="off">
-    <button class="btn btn--ghost" type="submit" aria-label="<%= t('common.search') %>"><span class="btn__label"><%= t('common.search') %></span></button>
-  </form>
-
-  <% if (authors.length === 0) { %>
+  <% if (groups.length === 0) { %>
     <div class="state">
-      <h2 class="state__title"><%= q ? t('search.empty.title') : t('authors.empty') %></h2>
+      <h2 class="state__title"><%= q ? t('authors.noMatch') : t('authors.empty') %></h2>
       <% if (q) { %>
-        <p><%= t('search.empty.withQuery', { query: q }) %></p>
+        <p><%= t('authors.noMatchHint', { query: q }) %></p>
         <p class="mt-4">
           <a class="btn btn--ghost" href="/authors"><%= t('common.clear') %></a>
         </p>
       <% } %>
     </div>
   <% } else { %>
-    <div class="list">
-      <% authors.forEach(function (author) { %>
-        <a class="list__item" href="/authors/<%= author.id %>" class="plain">
-          <span class="initials" aria-hidden="true">
-            <%= String(author.name || '').split(/\s+/).filter(Boolean).slice(0, 2)
-                  .map(function (part) { return part[0]; }).join('').toUpperCase() %>
-          </span>
-          <span class="list__grow"><span class="list__title"><%= author.name %></span></span>
-          <span class="pill pill--quiet"><%= author.book_count %></span>
-        </a>
-      <% }); %>
-    </div>
+    <% if (groups.length > 1) { %>
+      <nav class="letters" aria-label="<%= t('authors.byLetter') %>">
+        <% groups.forEach(function (group) { %>
+          <a class="letters__link" href="#letter-<%= group.letter %>"><%= group.letter %></a>
+        <% }); %>
+      </nav>
+    <% } %>
+
+    <% groups.forEach(function (group) { %>
+      <section>
+        <% if (group.letter) { %>
+          <h2 class="letters__heading" id="letter-<%= group.letter %>"><%= group.letter %></h2>
+        <% } %>
+        <ul class="index-grid" role="list">
+          <% group.authors.forEach(function (author) { %>
+            <li class="index-card">
+              <a class="index-card__name" href="/authors/<%= author.id %>"><%= author.name %></a>
+              <span class="faint small"><%= t('categories.bookCount', { count: author.book_count }) %></span>
+            </li>
+          <% }); %>
+        </ul>
+      </section>
+    <% }); %>
   <% } %>
 
 </div>

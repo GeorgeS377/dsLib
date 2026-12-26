@@ -68,7 +68,7 @@ button {
   --color-border-strong: #c3bcb0;
   --color-text: #22201d;
   --color-text-muted: #5f5a52;
-  --color-text-faint: #837d73;
+  --color-text-faint: #6b665c;
 
   --color-accent: #0f6466;
   --color-accent-hover: #0b4d4f;
@@ -125,7 +125,7 @@ button {
     --color-border-strong: #4a4e54;
     --color-text: #eceae6;
     --color-text-muted: #adaaa4;
-    --color-text-faint: #8b8882;
+    --color-text-faint: #a19e97;
 
     --color-accent: #5fc2c4;
     --color-accent-hover: #86d5d6;
@@ -1503,9 +1503,17 @@ tbody tr:hover {
    two bars again — the very thing this layout exists to avoid. The labels
    that can be inferred from an icon or from context drop out first. */
 @media (max-width: 68rem) {
-  .staff-bar__public span,
   .staff-bar__user-role {
     display: none;
+  }
+
+  /* Out of sight, not gone: the icon beside it has no name of its own. */
+  .staff-bar__public span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 

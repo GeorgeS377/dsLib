@@ -3,37 +3,39 @@
 
   <h1><%= t('staff.users.title') %></h1>
 
-  <div class="list">
+  <ul class="list list--plain" role="list">
     <% users.forEach(function (user) { %>
-      <div class="list__item">
+      <li class="list__item">
         <span class="initials" aria-hidden="true">
-          <%= String(user.display_name || user.username).slice(0, 2).toUpperCase() %>
+          <%= initials(user.display_name || user.username) %>
         </span>
         <div class="list__grow">
           <span class="list__title"><%= user.display_name %></span>
           <div class="list__meta">
-            <span class="mono"><%= user.username %></span> · <%= t('staff.role.' + user.role) %>
+            <span class="mono"><%= user.username %></span>, <%= t('staff.role.' + user.role) %>
           </div>
         </div>
+        <div class="list__end">
         <% if (!user.is_active) { %>
           <span class="pill pill--warn"><%= t('staff.users.inactive') %></span>
         <% } %>
         <% if (user.must_change_password) { %>
           <span class="pill pill--warn"><%= t('staff.users.mustChange') %></span>
         <% } %>
-        <a class="btn btn--ghost btn--small" href="/staff/users/<%= user.id %>"><%= t('common.edit') %></a>
+        <a class="btn btn--ghost btn--small" href="/staff/users/<%= user.id %>#edit"
+           aria-label="<%= t('common.edit') %>: <%= user.display_name %>"><%= t('common.edit') %></a>
         <%# No way to delete yourself: the route refuses it, and a button that
             only exists to be refused is worse than no button. -%>
         <% if (user.id !== staffUser.id) { %>
-          <a class="btn btn--ghost btn--small" href="/staff/users/<%= user.id %>/delete">
-            <%= t('common.delete') %>
-          </a>
+          <a class="btn btn--quiet btn--small" href="/staff/users/<%= user.id %>/delete"
+             aria-label="<%= t('common.delete') %>: <%= user.display_name %>"><%= t('common.delete') %></a>
         <% } %>
-      </div>
+        </div>
+      </li>
     <% }); %>
-  </div>
+  </ul>
 
-  <section class="panel">
+  <section class="panel form-column" id="edit">
     <h2><%= editing ? t('common.edit') : t('staff.users.add') %></h2>
     <% if (!editing) { %>
       <p class="field__hint"><%= t('staff.users.newUserNote') %></p>
@@ -46,15 +48,15 @@
         <label class="field__label" for="username"><%= t('staff.account.username') %></label>
         <input type="text" id="username" name="username" value="<%= values.username %>" required
                maxlength="60" autocapitalize="none" spellcheck="false"
-               <%- errors.username ? 'aria-invalid="true"' : '' %>>
-        <%- include('../partials/field-error', { hasT: hasT, code: errors.username, t: t }) %>
+               <%- fieldState('username', { error: errors.username }) %>>
+        <%- include('../partials/field-error', { id: 'username', hasT: hasT, code: errors.username, t: t }) %>
       </div>
 
       <div>
         <label class="field__label" for="display_name"><%= t('staff.field.personName') %></label>
         <input type="text" id="display_name" name="display_name" value="<%= values.display_name %>"
-               required maxlength="200" <%- errors.display_name ? 'aria-invalid="true"' : '' %>>
-        <%- include('../partials/field-error', { hasT: hasT, code: errors.display_name, t: t }) %>
+               required maxlength="200" <%- fieldState('display_name', { error: errors.display_name }) %>>
+        <%- include('../partials/field-error', { id: 'display_name', hasT: hasT, code: errors.display_name, t: t }) %>
       </div>
 
       <div>
@@ -72,12 +74,12 @@
       <% if (!editing) { %>
         <div>
           <label class="field__label" for="password"><%= t('login.password') %></label>
-          <span class="field__hint"><%= t('staff.account.passwordHint', { min: minPasswordLength }) %></span>
+          <span class="field__hint" id="password-hint"><%= t('staff.account.passwordHint', { min: minPasswordLength }) %></span>
           <input type="password" id="password" name="password" required autocomplete="new-password"
                  data-reveal
-                 <%- errors.password ? 'aria-invalid="true"' : '' %>>
+                 <%- fieldState('password', { error: errors.password, hint: true }) %>>
           <%- include('../partials/reveal') %>
-          <%- include('../partials/field-error', { hasT: hasT, code: errors.password, t: t }) %>
+          <%- include('../partials/field-error', { id: 'password', hasT: hasT, code: errors.password, t: t }) %>
         </div>
 
         <div>
@@ -88,9 +90,9 @@
           </label>
           <input type="password" id="password_confirm" name="password_confirm" required
                  autocomplete="new-password" data-reveal
-                 <%- errors.password_confirm ? 'aria-invalid="true"' : '' %>>
+                 <%- fieldState('password_confirm', { error: errors.password_confirm }) %>>
           <%- include('../partials/reveal') %>
-          <%- include('../partials/field-error', { hasT: hasT, code: errors.password_confirm, t: t }) %>
+          <%- include('../partials/field-error', { id: 'password_confirm', hasT: hasT, code: errors.password_confirm, t: t }) %>
         </div>
       <% } %>
 

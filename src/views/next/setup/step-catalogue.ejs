@@ -54,17 +54,17 @@
     <% } %>
 
     <div class="chips__add">
-      <input type="text" name="category_name" maxlength="200"
+      <input type="text" id="category-name" name="category_name" maxlength="200"
              aria-label="<%= t('setup.catalogue.addLabel') %>"
              placeholder="<%= t('setup.catalogue.addPlaceholder') %>"
              value="<%= categoryName %>"
              <% if (focusAdd) { %>autofocus<% } %>
-             <% if (categoryError) { %>aria-invalid="true"<% } %>>
+             <%- fieldState('category-name', { error: categoryError }) %>>
       <button class="btn btn--ghost" type="submit" name="add" value="1">
         <%= t('setup.catalogue.add') %>
       </button>
     </div>
-    <%- include('../partials/field-error', { code: categoryError, t: t, hasT: hasT }) %>
+    <%- include('../partials/field-error', { id: 'category-name', code: categoryError, t: t, hasT: hasT }) %>
   </div>
 
   <hr class="setup__rule">
@@ -74,10 +74,10 @@
     <div class="centre-row">
       <input type="number" id="loan-days" name="loan_days" min="1" max="365"
              class="input--narrow" value="<%= loanDays %>"
-             <% if (loanError) { %>aria-invalid="true"<% } %>>
+             <%- fieldState('loan-days', { error: loanError }) %>>
       <span class="muted"><%= t('setup.catalogue.days') %></span>
     </div>
-    <%- include('../partials/field-error', { code: loanError, t: t, hasT: hasT }) %>
+    <%- include('../partials/field-error', { id: 'loan-days', code: loanError, t: t, hasT: hasT }) %>
   </div>
 
   <div class="btn-row setup__actions">

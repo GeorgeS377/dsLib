@@ -6,8 +6,8 @@
 // expiry" real — the server forgets the session, so a stolen cookie stops
 // working. With a stateless cookie the server has no way to revoke anything.
 //
-// Implements the express-session store interface that @fastify/session
-// expects: get / set / destroy, each taking a Node-style callback.
+// Implements the store interface @fastify/session expects: get / set /
+// compareAndSet / destroy, each taking a Node-style callback.
 import { now } from '../db/index.js';
 
 /** How often to sweep expired rows, in milliseconds. */
@@ -40,7 +40,7 @@ export class SqliteSessionStore {
       }
 
       return callback(null, JSON.parse(row.data));
-    } catch (error) {
+    } catch {
       // A corrupt row should log the user out, not crash the request.
       try {
         this.db.run('DELETE FROM session WHERE sid = ?', sessionId);
@@ -65,6 +65,39 @@ export class SqliteSessionStore {
         now(),
       );
       return callback(null);
+    } catch (error) {
+      return callback(error);
+    }
+  }
+
+  /**
+   * Save a session that already exists — and only if it still does.
+   *
+   * With a plain set(), a slow page that was in flight when somebody signed
+   * out wrote its session back afterwards, quietly undoing the sign-out. This
+   * refuses instead: the row must still be there, unexpired, and be the same
+   * generation the request loaded. The generation changes whenever the session
+   * id is regenerated, which is what sign-in does.
+   *
+   * One UPDATE rather than a read followed by a write, so it stays atomic even
+   * if two processes ever share the file.
+   */
+  compareAndSet(sessionId, expectedGeneration, session, callback) {
+    try {
+      const { changes } = this.db.run(
+        `UPDATE session SET data = ?, expires_at = ?
+          WHERE sid = ?
+            AND expires_at > ?
+            AND coalesce(json_extract(data, '$.__fastifySessionMetadata.generation'), sid) = ?`,
+        JSON.stringify(session),
+        expiryOf(session),
+        sessionId,
+        Date.now(),
+        expectedGeneration,
+      );
+      if (Number(changes) > 0) return callback(null);
+      // The code the plugin looks for to mean "gone, do not recreate it".
+      return callback(Object.assign(new Error('The session is gone or has changed'), { code: 'ENOENT' }));
     } catch (error) {
       return callback(error);
     }

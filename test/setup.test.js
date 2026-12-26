@@ -178,7 +178,7 @@ describe('the setup gate', () => {
     // The old interface is retiring and was never given a setup page.
     const page = await get('/setup/library', 'ui=classic');
     assert.equal(page.statusCode, 200);
-    assert.match(page.body, /ΒΗΜΑ 1 ΑΠΟ 3/);
+    assert.match(page.body, /Βήμα 1 από 3/);
   });
 
   it('marks the segments of the progress rule it has reached', async () => {

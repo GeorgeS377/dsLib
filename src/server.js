@@ -15,6 +15,8 @@ async function main() {
     console.log(`Applied ${applied.length} migration(s): ${applied.join(', ')}`);
   }
 
+  db.optimize();
+
   const app = await buildApp();
 
   if (config.sessionUsingEphemeralSecret) {
@@ -28,6 +30,7 @@ async function main() {
     app.log.info({ signal }, 'shutting down');
     try {
       await app.close();
+      db.optimize();
       closeDatabase();
       process.exit(0);
     } catch (error) {

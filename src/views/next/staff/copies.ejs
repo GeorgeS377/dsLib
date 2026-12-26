@@ -9,8 +9,9 @@
 <div class="stack-lg">
 
   <div>
-    <nav aria-label="<%= t('nav.breadcrumb') %>" class="small muted">
-      <a href="/staff/books"><%= t('staff.books.title') %></a> ·
+    <nav aria-label="<%= t('nav.breadcrumb') %>" class="crumbs small">
+      <a href="/staff/books"><%= t('staff.books.title') %></a>
+      <span aria-hidden="true">/</span>
       <a href="/staff/books/<%= book.id %>"><%= book.title %></a>
     </nav>
     <h1 class="mt-2"><%= t('staff.books.manageCopies') %></h1>
@@ -31,37 +32,37 @@
         <input type="hidden" name="page" value="<%= copies.page %>">
 
         <div class="table-wrap">
-          <table>
+          <table class="table--cards" role="table">
             <caption>
               <%= t('search.showing', {
                     from: (copies.page - 1) * copies.perPage + 1,
                     to: Math.min(copies.page * copies.perPage, copies.total),
                     total: copies.total }) %>
             </caption>
-            <thead>
-              <tr>
-                <th scope="col"><%= t('staff.field.barcode') %></th>
-                <th scope="col"><%= t('staff.field.shelf') %></th>
-                <th scope="col"><%= t('staff.field.status') %></th>
-                <th scope="col"><%= t('staff.copies.whereIsIt') %></th>
-                <th scope="col"><span class="visually-hidden"><%= t('common.delete') %></span></th>
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader"><%= t('staff.field.barcode') %></th>
+                <th scope="col" role="columnheader"><%= t('staff.field.shelf') %></th>
+                <th scope="col" role="columnheader"><%= t('staff.field.status') %></th>
+                <th scope="col" role="columnheader"><%= t('staff.copies.whereIsIt') %></th>
+                <th scope="col" role="columnheader"><span class="visually-hidden"><%= t('common.delete') %></span></th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               <% copies.rows.forEach(function (copy) { %>
-                <tr>
-                  <td>
+                <tr role="row">
+                  <td role="cell" data-label="<%= t('staff.field.barcode') %>">
                     <input type="hidden" name="copy_id" value="<%= copy.id %>">
                     <label class="visually-hidden" for="barcode-<%= copy.id %>"><%= t('staff.field.barcode') %></label>
                     <input type="text" id="barcode-<%= copy.id %>" name="barcode_<%= copy.id %>"
                            value="<%= copy.barcode || '' %>" maxlength="64" autocomplete="off">
                   </td>
-                  <td>
+                  <td role="cell" data-label="<%= t('staff.field.shelf') %>">
                     <label class="visually-hidden" for="shelf-<%= copy.id %>"><%= t('staff.field.shelf') %></label>
                     <input type="text" id="shelf-<%= copy.id %>" name="shelf_<%= copy.id %>"
                            value="<%= copy.shelf_location || '' %>" maxlength="100" autocomplete="off">
                   </td>
-                  <td>
+                  <td role="cell" data-label="<%= t('staff.field.status') %>">
                     <label class="visually-hidden" for="status-<%= copy.id %>"><%= t('staff.field.status') %></label>
                     <select id="status-<%= copy.id %>" name="status_<%= copy.id %>">
                       <% statuses.forEach(function (status) { %>
@@ -71,18 +72,21 @@
                       <% }); %>
                     </select>
                   </td>
-                  <td class="nowrap">
+                  <td class="nowrap" role="cell" data-label="<%= t('staff.copies.whereIsIt') %>">
+                    <span class="row gap-2">
                     <% if (copy.open_loan_id) { %>
                       <span class="pill pill--warn"><%= t('status.on_loan') %></span>
-                      <span class="small faint"><%= copy.open_loan_due_at.slice(0, 10) %></span>
+                      <time class="small muted" datetime="<%= copy.open_loan_due_at.slice(0, 10) %>"><%= formatDate(copy.open_loan_due_at) %></time>
                     <% } else if (copy.is_available) { %>
                       <span class="pill"><%= t('status.available') %></span>
                     <% } else { %>
                       <span class="pill pill--quiet"><%= t('status.' + copy.status) %></span>
                     <% } %>
+                    </span>
                   </td>
-                  <td class="nowrap">
-                    <a class="small" href="/staff/copies/<%= copy.id %>/delete"><%= t('common.delete') %></a>
+                  <td class="nowrap cell-actions" role="cell">
+                    <a class="btn btn--quiet btn--small" href="/staff/copies/<%= copy.id %>/delete"
+                       aria-label="<%= t('common.delete') %>: <%= copy.barcode || '#' + copy.id %>"><%= t('common.delete') %></a>
                   </td>
                 </tr>
               <% }); %>
@@ -103,13 +107,8 @@
     </section>
   <% } %>
 
-  <section class="panel">
+  <section class="panel form-column">
     <h2><%= t('staff.copies.add') %></h2>
-    <% if (errors.barcode) { %>
-      <div class="flash flash--error" role="alert">
-        <%- include('../partials/field-error', { hasT: hasT, code: errors.barcode, t: t }) %>
-      </div>
-    <% } %>
     <form method="post" action="/staff/books/<%= book.id %>/copies">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div>
@@ -118,7 +117,8 @@
         </label>
         <input type="text" id="new-barcode" name="barcode" value="<%= values.barcode %>"
                maxlength="64" autocomplete="off"
-               <%- errors.barcode ? 'aria-invalid="true"' : '' %>>
+               <%- fieldState('new-barcode', { error: errors.barcode }) %>>
+        <%- include('../partials/field-error', { id: 'new-barcode', hasT: hasT, code: errors.barcode, t: t }) %>
       </div>
       <div>
         <label class="field__label" for="new-shelf"><%= t('staff.field.shelf') %>
@@ -141,7 +141,7 @@
     </form>
   </section>
 
-  <section class="panel">
+  <section class="panel form-column">
     <h2><%= t('staff.copies.addMany') %></h2>
     <p class="field__hint"><%= t('staff.copies.addManyHint') %></p>
     <form method="post" action="/staff/books/<%= book.id %>/copies/bulk">

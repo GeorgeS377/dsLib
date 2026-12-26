@@ -19,8 +19,10 @@
 
   <label class="sort-form__label" for="sort"><%= t('search.sort.label') %></label>
   <select id="sort" name="sort">
-    <% ['title', 'title_desc', 'author', 'newest', 'year_desc', 'year'].forEach(function (option) { %>
-      <option value="<%= option %>" <%= (query.sort || 'title') === option ? 'selected' : '' %>>
+    <% const orders = (query.q ? ['relevance'] : []).concat(
+         ['title', 'title_desc', 'author', 'newest', 'year_desc', 'year']); %>
+    <% orders.forEach(function (option) { %>
+      <option value="<%= option %>" <%= (query.sort || orders[0]) === option ? 'selected' : '' %>>
         <%= t('search.sort.' + option) %>
       </option>
     <% }); %>

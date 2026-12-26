@@ -81,8 +81,11 @@ export default async function setupRoutes(app) {
     each handler. A forgotten check in a file like this is not a bug, it is an
     administrator factory open to the internet — so the safe arrangement is
     the one where adding a route cannot forget it.
+
+    onRequest, which is before the body is read: once the library is claimed,
+    a stranger's upload should be turned away unopened.
   */
-  app.addHook('preHandler', async (_request, reply) => {
+  app.addHook('onRequest', async (_request, reply) => {
     if (!isSetupOpen(db)) return reply.redirect('/staff/login', 302);
     return undefined;
   });

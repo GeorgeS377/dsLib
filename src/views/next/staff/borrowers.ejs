@@ -29,15 +29,10 @@
         <%= t('search.showing', { from: range.from, to: range.to, total: range.total }) %>
       </p>
 
-      <div class="list mt-3">
+      <ul class="list list--plain mt-3" role="list">
         <% results.rows.forEach(function (person) { %>
-          <%
-            const initials = String(person.display_name || '')
-              .split(/\s+/).filter(Boolean).slice(0, 2)
-              .map(function (part) { return part[0]; }).join('').toUpperCase();
-          -%>
-          <div class="list__item">
-            <span class="initials" aria-hidden="true"><%= initials %></span>
+          <li class="list__item">
+            <span class="initials" aria-hidden="true"><%= initials(person.display_name) %></span>
             <div class="list__grow">
               <a class="list__title list__link" href="/staff/borrowers/<%= person.id %>"><%= person.display_name %></a>
               <div class="list__meta">
@@ -48,29 +43,28 @@
                 · <%= t('staff.borrowers.totalLoans') %>: <%= person.total_loans %>
               </div>
             </div>
+            <% if (person.is_anonymized || person.overdue_loans > 0) { %>
+            <div class="list__end">
             <% if (person.is_anonymized) { %>
               <span class="pill pill--quiet"><%= t('staff.borrowers.anonymize') %></span>
             <% } %>
             <% if (person.overdue_loans > 0) { %>
               <span class="pill pill--warn"><%= t('staff.stat.overdue') %></span>
             <% } %>
-          </div>
+            </div>
+            <% } %>
+          </li>
         <% }); %>
-      </div>
+      </ul>
     </section>
 
     <%- include('../partials/pagination', {
           results: results, pages: pages, pageUrl: pageUrl, t: t }) %>
   <% } %>
 
-  <section class="panel">
+  <section class="panel form-column">
     <h2><%= t('staff.borrowers.add') %></h2>
 
-    <% if (Object.keys(errors).length > 0) { %>
-      <div class="flash flash--error" role="alert">
-        <%- include('../partials/field-error', { hasT: hasT, code: errors.display_name, t: t }) %>
-      </div>
-    <% } %>
 
     <form method="post" action="/staff/borrowers">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -79,7 +73,8 @@
         <label class="field__label" for="display_name"><%= t('staff.borrowers.name') %></label>
         <input type="text" id="display_name" name="display_name" value="<%= values.display_name %>"
                required maxlength="200" autocomplete="off"
-               <%- errors.display_name ? 'aria-invalid="true"' : '' %>>
+               <%- fieldState('display_name', { error: errors.display_name }) %>>
+        <%- include('../partials/field-error', { id: 'display_name', hasT: hasT, code: errors.display_name, t: t }) %>
       </div>
 
       <div>

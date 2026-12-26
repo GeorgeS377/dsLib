@@ -7,8 +7,11 @@
 //                                      by the Content-Type the client claims.
 //   An SVG carrying <script>         → SVG is refused outright. It is a
 //                                      document format, not a raster image.
-//   A decompression bomb             → size is capped before decoding, and
-//                                      pixel dimensions are capped after.
+//   A decompression bomb             → the pixel count is read from the file's
+//                                      own header and refused *before* anything
+//                                      is decoded. 107 KB of PNG can claim
+//                                      30,000 × 30,000; decoding that first and
+//                                      measuring it afterwards hung the server.
 //   Metadata leakage (EXIF GPS from  → every image is re-encoded, so the
 //   a phone photo of a book cover)      bytes served are never the bytes
 //                                      uploaded and no metadata survives.
@@ -17,7 +20,22 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { Jimp } from 'jimp';
+import { createJimp } from '@jimp/core';
+import jpeg from '@jimp/js-jpeg';
+import png from '@jimp/js-png';
+import * as cropPlugin from '@jimp/plugin-crop';
+import * as resizePlugin from '@jimp/plugin-resize';
+import webp from './webp.js';
+
+// Built from parts rather than imported whole, for two reasons. The stock
+// build leaves WebP out — the forms offered it, the bytes were recognised, and
+// every one was then refused as unreadable. And it brings decoders for BMP,
+// GIF and TIFF that nothing here accepts, which is parsing code reachable by
+// an upload for no benefit.
+const Jimp = createJimp({
+  formats: [jpeg, png, webp],
+  plugins: [cropPlugin.methods, resizePlugin.methods],
+});
 
 /** Formats we accept, by their magic bytes. */
 const SIGNATURES = [
@@ -36,8 +54,12 @@ const SIGNATURES = [
 export const DISPLAY_MAX_WIDTH = 600;
 export const THUMB_MAX_WIDTH = 240;
 
-/** Refuse anything whose decoded dimensions are absurd for a book cover. */
-const MAX_PIXELS = 50_000_000;
+/**
+ * Refuse anything whose decoded dimensions are absurd for a book cover. Every
+ * pixel costs four bytes once decoded, so this is also the memory ceiling:
+ * about 120 MB. A 12-megapixel phone photo is well inside it.
+ */
+const MAX_PIXELS = 30_000_000;
 
 /**
  * Identify an image from its leading bytes.
@@ -60,6 +82,117 @@ export function sniffImageType(buffer) {
     return { type: signature.type, extension: signature.extension };
   }
   return null;
+}
+
+/**
+ * Width and height as the file's own header states them, without decoding.
+ *
+ * This is what makes the pixel ceiling a real one: the check has to happen
+ * before the decoder allocates, not after.
+ *
+ * @param {Buffer} buffer Bytes already recognised by sniffImageType.
+ * @returns {{ width: number, height: number } | null} null when the header is
+ *   truncated or malformed, which the caller treats as unreadable.
+ */
+export function imageDimensions(buffer) {
+  const sniffed = sniffImageType(buffer);
+  if (!sniffed) return null;
+
+  try {
+    const size = HEADER_READERS[sniffed.extension](buffer);
+    return size && size.width > 0 && size.height > 0 ? size : null;
+  } catch {
+    // Ran off the end of a truncated header.
+    return null;
+  }
+}
+
+const HEADER_READERS = {
+  // IHDR is required to be the first chunk, so its place is fixed.
+  png: (buffer) => ({ width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) }),
+
+  // JPEG has to be walked: the frame header sits after however many metadata
+  // segments the camera wrote.
+  jpg: (buffer) => {
+    let offset = 2;
+    while (offset + 9 < buffer.length) {
+      if (buffer[offset] !== 0xff) return null;
+      const marker = buffer[offset + 1];
+      // Padding between segments.
+      if (marker === 0xff) {
+        offset += 1;
+        continue;
+      }
+      // SOF0–SOF15, minus the three in that range that are something else.
+      const isFrame = marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker);
+      if (isFrame) {
+        return { width: buffer.readUInt16BE(offset + 7), height: buffer.readUInt16BE(offset + 5) };
+      }
+      offset += 2 + buffer.readUInt16BE(offset + 2);
+    }
+    return null;
+  },
+
+  // Three flavours of WebP, each keeping its size somewhere different.
+  webp: (buffer) => {
+    const kind = buffer.toString('latin1', 12, 16);
+    if (kind === 'VP8 ') {
+      return {
+        width: buffer.readUInt16LE(26) & 0x3fff,
+        height: buffer.readUInt16LE(28) & 0x3fff,
+      };
+    }
+    if (kind === 'VP8L') {
+      const bits = buffer.readUInt32LE(21);
+      return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
+    }
+    if (kind === 'VP8X') {
+      return { width: buffer.readUIntLE(24, 3) + 1, height: buffer.readUIntLE(27, 3) + 1 };
+    }
+    return null;
+  },
+};
+
+/**
+ * Check a buffer and decode it — the half of the job a cover and an icon share.
+ * @returns {Promise<{ ok: true, image: object } | { ok: false, reason: string }>}
+ */
+async function decodeImage(buffer, maxBytes) {
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0) return { ok: false, reason: 'empty' };
+  if (buffer.length > maxBytes) return { ok: false, reason: 'too_large' };
+
+  // Check the bytes, not the claimed type. An SVG, a PDF, a zip or a script
+  // simply does not match any signature here.
+  if (!sniffImageType(buffer)) return { ok: false, reason: 'unsupported_type' };
+
+  const size = imageDimensions(buffer);
+  if (!size) return { ok: false, reason: 'unreadable' };
+  if (size.width * size.height > MAX_PIXELS) return { ok: false, reason: 'too_many_pixels' };
+
+  try {
+    return { ok: true, image: await Jimp.read(buffer) };
+  } catch {
+    // Well-formed header, corrupt body.
+    return { ok: false, reason: 'unreadable' };
+  }
+}
+
+/**
+ * Trim a requested rectangle to the image. A rectangle that overhangs is cut
+ * back, and one that misses entirely is dropped: these coordinates come from a
+ * hidden field, and a stale or mangled one should not stand between a
+ * librarian and a cover.
+ * @returns {boolean} whether anything was cropped
+ */
+function applyCrop(image, rectangle) {
+  if (!rectangle) return false;
+  const left = Math.min(rectangle.x, image.width);
+  const top = Math.min(rectangle.y, image.height);
+  const w = Math.min(rectangle.width, image.width - left);
+  const h = Math.min(rectangle.height, image.height - top);
+  if (w < 1 || h < 1) return false;
+  image.crop({ x: left, y: top, w, h });
+  return true;
 }
 
 /**
@@ -99,45 +232,13 @@ export function parseCropFields(body) {
  * @returns {Promise<{ ok: true, coverPath: string, thumbPath: string } | { ok: false, reason: string }>}
  */
 export async function storeCoverImage(buffer, { uploadDir, maxBytes, crop }) {
-  if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
-    return { ok: false, reason: 'empty' };
-  }
-  if (buffer.length > maxBytes) {
-    return { ok: false, reason: 'too_large' };
-  }
+  const decoded = await decodeImage(buffer, maxBytes);
+  if (!decoded.ok) return decoded;
+  const { image } = decoded;
 
-  // Check the bytes, not the claimed type. An SVG, a PDF, a zip or a script
-  // simply does not match any signature here.
-  const sniffed = sniffImageType(buffer);
-  if (!sniffed) {
-    return { ok: false, reason: 'unsupported_type' };
-  }
-
-  let image;
-  try {
-    image = await Jimp.read(buffer);
-  } catch {
-    // Well-formed header, corrupt body.
-    return { ok: false, reason: 'unreadable' };
-  }
-
-  if (image.width * image.height > MAX_PIXELS) {
-    return { ok: false, reason: 'too_many_pixels' };
-  }
-
-  // Keep only the framed rectangle, if one was asked for. A rectangle that
-  // overhangs the image is trimmed to it, and one that misses the image
-  // entirely is dropped: these coordinates come from a hidden field, and a
-  // stale or mangled one should not stand between a librarian and a cover.
-  // The whole image is always a defensible thing to store; an error here is
-  // not.
-  if (crop) {
-    const left = Math.min(crop.x, image.width);
-    const top = Math.min(crop.y, image.height);
-    const w = Math.min(crop.width, image.width - left);
-    const h = Math.min(crop.height, image.height - top);
-    if (w >= 1 && h >= 1) image.crop({ x: left, y: top, w, h });
-  }
+  // With no usable rectangle the whole image is stored, which is always a
+  // defensible thing to do; an error here is not.
+  applyCrop(image, crop);
 
   const coversDir = path.join(uploadDir, 'covers');
   await fs.mkdir(coversDir, { recursive: true, mode: 0o750 });
@@ -162,7 +263,9 @@ export async function storeCoverImage(buffer, { uploadDir, maxBytes, crop }) {
       { mode: 0o640 },
     );
 
-    const thumb = image.clone();
+    // From the display copy, not the original: shrinking a 12-megapixel photo
+    // is the slow part, and there is no reason to do it twice.
+    const thumb = display.clone();
     if (thumb.width > THUMB_MAX_WIDTH) {
       thumb.resize({ w: THUMB_MAX_WIDTH });
     }
@@ -258,42 +361,12 @@ export function brandIconFile(iconName, size) {
  * @returns {Promise<{ ok: true, iconName: string } | { ok: false, reason: string }>}
  */
 export async function storeBrandIcon(buffer, { uploadDir, maxBytes, crop }) {
-  if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
-    return { ok: false, reason: 'empty' };
-  }
-  if (buffer.length > maxBytes) {
-    return { ok: false, reason: 'too_large' };
-  }
-  if (!sniffImageType(buffer)) {
-    return { ok: false, reason: 'unsupported_type' };
-  }
+  const decoded = await decodeImage(buffer, maxBytes);
+  if (!decoded.ok) return decoded;
+  const { image } = decoded;
 
-  let image;
-  try {
-    image = await Jimp.read(buffer);
-  } catch {
-    return { ok: false, reason: 'unreadable' };
-  }
-
-  if (image.width * image.height > MAX_PIXELS) {
-    return { ok: false, reason: 'too_many_pixels' };
-  }
-
-  // A rectangle that overhangs or misses the image is trimmed rather than
-  // refused, for the reason storeCoverImage gives: these numbers come from a
-  // hidden field, and a stale one should not stand between a person and their
-  // icon. A rectangle left with no area falls through to the centre square.
-  let squared = false;
-  if (crop) {
-    const left = Math.min(crop.x, image.width);
-    const top = Math.min(crop.y, image.height);
-    const w = Math.min(crop.width, image.width - left);
-    const h = Math.min(crop.height, image.height - top);
-    if (w >= 1 && h >= 1) {
-      image.crop({ x: left, y: top, w, h });
-      squared = true;
-    }
-  }
+  // A rectangle left with no area falls through to the centre square.
+  const squared = applyCrop(image, crop);
 
   // Centre square: whichever edge is shorter becomes both.
   if (!squared && image.width !== image.height) {
