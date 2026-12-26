@@ -216,7 +216,7 @@ const el = {
   // what happens rather than naming the thing that happens: "το όνομα
   // φαίνεται πάνω σε κάθε σελίδα", not "ρύθμιση ονόματος".
   'setup.bar': 'Εγκατάσταση',
-  'setup.step': 'ΒΗΜΑ {current} ΑΠΟ {total}',
+  'setup.step': 'Βήμα {current} από {total}',
   'setup.continue': 'Συνέχεια',
   'setup.back': 'Πίσω',
   'setup.library.title': 'Η βιβλιοθήκη σας',
@@ -911,7 +911,7 @@ const en = {
 
   // --- First-run setup ---
   'setup.bar': 'Setup',
-  'setup.step': 'STEP {current} OF {total}',
+  'setup.step': 'Step {current} of {total}',
   'setup.continue': 'Continue',
   'setup.back': 'Back',
   'setup.library.title': 'Your library',

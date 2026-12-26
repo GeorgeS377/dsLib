@@ -29,7 +29,8 @@
     <% if (stats && stats.titles > 0) { %>
       <p class="hero__stats">
         <%= t('home.stats.summary', {
-              titles: stats.titles, available: stats.copies_available }) %>
+              titles: t('home.stats.titles', { count: stats.titles }),
+              available: t('home.stats.available', { count: stats.copies_available }) }) %>
       </p>
     <% } %>
   </section>

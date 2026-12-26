@@ -228,8 +228,11 @@ export default async function staffLoanRoutes(app) {
   // barcode was a third place to start the same thing, and the emptiest.
   //
   // The route stays because the first interface still has that page and still
-  // links to it, and this branch does not change the first interface.
+  // links to it. The second has no template for it, so an old bookmark opened
+  // there drew the first one's markup with no stylesheet to match; it goes to
+  // the search instead, where a barcode works too.
   app.get('/staff/loans/checkin', async (request, reply) => {
+    if (request.uiFlavour === 'next') return reply.redirect('/staff', 302);
     const barcode = typeof request.query?.barcode === 'string' ? request.query.barcode : '';
     return reply.renderStaff('staff/checkin', {
       title: reply.locals.t('staff.loans.checkin'),

@@ -52,7 +52,6 @@ const pages = () => [
   `/staff/books/${fixtures.books.odyssey}/delete`,
   '/staff/loans',
   `/staff/loans/checkout?copy=${db.get('SELECT id FROM copy LIMIT 1').id}`,
-  '/staff/loans/checkin',
   '/staff/borrowers',
   '/staff/categories',
   '/staff/authors',
@@ -135,6 +134,14 @@ describe('every staff page in the second interface', () => {
     // and nothing linked to it.
     const response = await get('/staff/account/password');
     assert.equal(response.statusCode, 404, 'the duplicate account page is still there');
+  });
+
+  it('sends an old bookmark of the check-in page to the search', async () => {
+    // This interface has no such page. It used to draw the first one's
+    // template under this one's stylesheet, which is to say with no styling.
+    const response = await get('/staff/loans/checkin');
+    assert.equal(response.statusCode, 302);
+    assert.equal(response.headers.location, '/staff');
   });
 
   it('carries no breadcrumb that only repeats the top bar', async () => {
